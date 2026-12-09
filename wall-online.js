@@ -93,11 +93,13 @@
     return m;
   }
 
+  // Pictures the host puts in the settings: kept in photo storage, with only their address in the settings.
+  var CFG_PICTURES = ['lowerThirdPhoto', 'cardBgImage', 'stageBgImage'];
   function fromServerCfg(cfg) {
     if (!cfg || typeof cfg !== 'object') return cfg || null;
     var c = {};
     Object.keys(cfg).forEach(function (k) { c[k] = cfg[k]; });
-    c.lowerThirdPhoto = absUrl(c.lowerThirdPhoto);
+    CFG_PICTURES.forEach(function (k) { if (c[k] !== undefined) c[k] = absUrl(c[k]); });
     return c;
   }
 
@@ -429,10 +431,10 @@
     if (!cfg || typeof cfg !== 'object') return cfg || null;
     var c = {};
     Object.keys(cfg).forEach(function (k) { if (cfg[k] !== undefined) c[k] = cfg[k]; });
-    if (typeof c.lowerThirdPhoto === 'string' && c.lowerThirdPhoto.indexOf('data:') === 0) {
-      c.lowerThirdPhoto = await uploadDataUrl(c.lowerThirdPhoto, wallId, 'host', true, 'Photo');
-    } else {
-      c.lowerThirdPhoto = relUrl(c.lowerThirdPhoto);
+    for (var i = 0; i < CFG_PICTURES.length; i++) {
+      var k = CFG_PICTURES[i];
+      if (typeof c[k] === 'string' && c[k].indexOf('data:') === 0) c[k] = await uploadDataUrl(c[k], wallId, 'host', true, 'Picture');
+      else if (c[k] !== undefined) c[k] = relUrl(c[k]);
     }
     return c;
   }

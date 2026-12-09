@@ -49,6 +49,9 @@
   let actionError = '';
 
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  // The event's logo (brand.js), for the page headers.
+  const BRAND = window.EVENT_BRAND || {};
+  const logoImg = cls => BRAND.logo ? `<img class="${cls}" src="${esc(BRAND.logo)}" alt="">` : "";
   const secs = ms => (ms / 1000).toFixed(2) + ' s';
   const num = value => Number(value || 0).toLocaleString('en-US');
   const now = () => Date.now() + offset;
@@ -304,7 +307,7 @@
     const who = S.event.names;
     const open = S.mode === 'open';
     const base = [who, S.title, root.dataset.theme].join('|');
-    const head = `<header class="sc-head"><div class="sc-brand"><span class="serif">${esc(who)}</span><small>${esc(S.title)}</small></div><span class="chip" id="players"></span></header>`;
+    const head = `<header class="sc-head"><div class="sc-brand">${logoImg("sc-logo")}<span class="serif">${esc(who)}</span><small>${esc(S.title)}</small></div><span class="chip" id="players"></span></header>`;
     const page = body => `<div class="screen">${head}<main class="sc-main">${body}</main></div>`;
     let chip = `<strong>${num(S.players)}</strong> ${plural(S.players, 'guest', 'guests')} signed in`;
     if (p === 'idle' || p === 'lobby') {
@@ -768,7 +771,7 @@
       view = HOME ? guestHome(me, first) : S.mode === 'open' ? guestOpen(p, me, S.question, first) : guestLive(p, me, S.question, first);
     }
     frame(['guest', view.key, me ? me.name : '', S.event.names].join('|'), () => `<div class="phone">
-      <header class="ph-head"><span class="serif">${esc(S.event.names)}</span>${me ? `<button type="button" class="me" id="me" title="Change your name">${esc(me.name)}</button>` : ''}</header>
+      <header class="ph-head"><span class="ph-brand">${logoImg("ph-logo")}<span class="serif">${esc(S.event.names)}</span></span>${me ? `<button type="button" class="me" id="me" title="Change your name">${esc(me.name)}</button>` : ''}</header>
       <main class="ph-main">${view.body}</main>
     </div>`);
     // The Home / Messages / Quiz menu steps aside while a question is on the phone.

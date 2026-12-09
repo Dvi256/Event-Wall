@@ -146,6 +146,7 @@
     style.textContent = [
       ".wg-back{position:fixed;inset:0;z-index:2147483000;display:flex;padding:20px;overflow:auto;box-sizing:border-box;background:var(--wg-bg,radial-gradient(900px 600px at 80% 10%,rgba(255,60,0,.16),transparent 60%),#0e0918);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif;color:#d1cece;-webkit-text-size-adjust:100%}",
       ".wg-card{width:100%;max-width:420px;margin:auto;box-sizing:border-box;background:var(--wg-card,#171020);border:1px solid var(--wg-line,#393247);border-radius:18px;padding:28px 22px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 28px 72px rgba(5,2,10,.6)}",
+      ".wg-logo{display:block;height:92px;width:auto;max-width:74%;margin:0 auto 14px;object-fit:contain}",
       ".wg-names{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:30px;line-height:1.1;color:#f5f3f7;text-align:center}",
       ".wg-title{margin:0;font-size:21px;font-weight:500;line-height:1.2;color:#f5f3f7;text-align:center}",
       ".wg-lead{margin:0 0 4px;font-size:15.5px;line-height:1.45;color:#a9a5ad;text-align:center}",
@@ -215,6 +216,13 @@
     var form = make('form', 'wg-card');
     form.noValidate = true;
     var names = access && access.event && access.event.names;
+    var brand = window.EVENT_BRAND || {};
+    if (brand.logoAnimated || brand.logo) {
+      var logo = make('img', 'wg-logo');
+      logo.alt = '';
+      logo.src = brand.logoAnimated || brand.logo;
+      form.appendChild(logo);
+    }
     if (names) form.appendChild(make('div', 'wg-names', names));
     var title = make('h1', 'wg-title', changing ? 'Change your name' : 'Welcome! Please sign in');
     title.id = 'wg-title';

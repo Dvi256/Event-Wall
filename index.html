@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./brand.js"></script>
+<script>
+// Shown inside the control room, the settings take the control room's look.
+try { if (window.frameElement && window.frameElement.id === 'embed-frame') document.documentElement.classList.add('in-studio'); } catch (err) {}
+</script>
 <script src="./wall-config.js"></script>
 <script src="./wall-online.js"></script>
 <script src="./guest-gate.js"></script>
@@ -923,6 +928,110 @@
       .n8n-photo-crop-grid { grid-template-columns: 1fr; }
       .n8n-photo-crop-stage { height: 270px; }
     }
+
+    /* ===== Inside the control room the settings take the control room's look ===== */
+    html.in-studio [data-screen-label="Wall settings"] > div:first-child { background: transparent !important; backdrop-filter: none !important; pointer-events: none !important; }
+    html.in-studio.in-studio .n8n-settings {
+      --n8n-bg: #121313; --n8n-panel: #181818; --n8n-panel-soft: #1e1e1e; --n8n-border: #030405;
+      --n8n-text: #cccdcf; --n8n-heading: #e7e8eb; --n8n-muted: #a2a3a5; --n8n-orange: #0a84ff; --n8n-red: #0a84ff;
+      zoom: .8;
+      width: min(480px, calc(100vw - 16px)) !important;
+      padding: 0 14px 44px !important;
+      background: #121313 !important;
+      border-left: 1px solid #020304 !important;
+      box-shadow: -1px 0 0 rgba(255,255,255,.06), -22px 0 44px -18px rgba(0,0,0,.85) !important;
+      animation: none !important;
+    }
+    html.in-studio .n8n-settings::before { display: none; }
+    html.in-studio .n8n-review-backdrop, html.in-studio .n8n-photo-editor-backdrop { background: rgba(2,3,4,.7) !important; backdrop-filter: blur(3px) !important; animation: none !important; }
+    html.in-studio .n8n-review-modal, html.in-studio .n8n-photo-editor {
+      zoom: .85; border: 1px solid #020304 !important; border-radius: 6px !important; background: #121313 !important; color: #cccdcf !important;
+      box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 30px 80px rgba(0,0,0,.8) !important;
+    }
+    html.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important; }
+    html.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :not(code, .n8n-message-preview, .n8n-message-preview *, .n8n-review-paper, .n8n-review-paper *) { font-family: inherit !important; }
+
+    /* the title bars */
+    html.in-studio.in-studio .n8n-settings__header {
+      top: 0 !important; height: 30px; margin: 0 -14px !important; padding: 0 8px 0 14px !important;
+      background: linear-gradient(#2c2c2c 0, #1e1e1e 50%, #141414 100%) !important; border-bottom: 1px solid #020304 !important; backdrop-filter: none !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.075), inset 0 -1px 0 rgba(0,0,0,.34);
+    }
+    html.in-studio.in-studio .n8n-settings__title { font-size: 14px !important; font-weight: 600 !important; letter-spacing: .01em !important; text-transform: none !important; color: #cccdcf !important; }
+    html.in-studio .n8n-review-modal > div:first-child {
+      padding: 7px 10px 7px 14px !important; background: linear-gradient(#2c2c2c 0, #1e1e1e 50%, #141414 100%) !important; border-bottom: 1px solid #020304 !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.075), inset 0 -1px 0 rgba(0,0,0,.34);
+    }
+    html.in-studio .n8n-photo-editor > div[style*="height: 3px"] { display: none !important; }
+    html.in-studio.in-studio .n8n-photo-editor strong[style*="font-size: 28px"] { font-size: 18px !important; font-weight: 600 !important; }
+    html.in-studio .n8n-photo-crop-card { border-color: #030405 !important; background: #181818 !important; border-radius: 6px !important; }
+    html.in-studio .n8n-photo-crop-stage { background: #0a0a0a !important; border-radius: 4px !important; }
+
+    /* fields */
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is(input:not([type="range"]):not([type="color"]), textarea, select) {
+      background: #0a0a0a !important; border-color: #020203 !important; color: #e7e8eb !important; border-radius: 4px !important;
+      padding: 7px 10px !important; font-size: 14.5px !important;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.06) !important;
+    }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal) :is(input, textarea)::placeholder { color: #6f7072 !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is(input:not([type="range"]):not([type="color"]), textarea, select):focus { border-color: #0a84ff !important; box-shadow: 0 0 0 1px #0a84ff !important; }
+    html.in-studio.in-studio .n8n-settings input[type="color"] { border-color: #020203 !important; border-radius: 4px !important; background: #181818 !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-photo-editor) input[type="range"].wed-range { background: #2c2c2d !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-photo-editor) input[type="range"].wed-range::-webkit-slider-thumb {
+      width: 16px; height: 16px; background: linear-gradient(#f4f5f6, #9da1a7); border: 1px solid #060606; box-shadow: 0 1px 3px rgba(0,0,0,.7);
+    }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-photo-editor) input[type="range"].wed-range::-moz-range-thumb { background: #c6c9cd; border-color: #060606; }
+
+    /* keys */
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) button:where(:not([role="switch"]):not([style*="border-width: medium"]):not([style*="border: none"]):not([style*="border:none"]):not(.n8n-message-preview)) {
+      border-radius: 4px !important; border-color: #020203 !important; color: #cccdcf !important;
+      background: linear-gradient(#2a2a2a 0, #1e1e1e 52%, #121212 100%) #121212 !important;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.075), inset 0 -1px 0 rgba(0,0,0,.5), 0 1px 1.5px rgba(0,0,0,.55) !important;
+      padding: 6px 11px !important; font-size: 13.75px !important; font-weight: 400 !important; letter-spacing: 0 !important;
+    }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) button:hover { border-color: #3a3b3d !important; filter: brightness(1.2); transform: none; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) button:focus-visible { outline: 1px solid #0a84ff; outline-offset: 1px; }
+    html.in-studio.in-studio .n8n-settings button[role="switch"][aria-checked="true"] { background: #0a84ff !important; }
+    html.in-studio.in-studio .n8n-settings button[role="switch"][aria-checked="false"] { background: #3a3a3c !important; }
+    html.in-studio.in-studio .n8n-settings .n8n-choice-grid > button { min-height: 32px; }
+    html.in-studio.in-studio .n8n-settings .n8n-message-actions button { width: 30px; height: 30px; padding: 0 !important; }
+    html.in-studio.in-studio .n8n-settings .n8n-message-preview { border-radius: 3px !important; border-color: #030405 !important; }
+    html.in-studio.in-studio .n8n-settings__header button { width: 26px !important; height: 26px !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; color: #a2a3a5 !important; font-size: 15px !important; }
+    html.in-studio.in-studio .n8n-settings__header button:hover { background: rgba(255,255,255,.09) !important; color: #e7e8eb !important; }
+
+    /* the old palette, piece by piece */
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) a { color: #54a9ff !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is([style*="color: rgb(160, 127, 58)"], [style*="color: rgb(255, 106, 43)"], [style*="color: rgb(255, 123, 69)"]) { color: #54a9ff !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) [style*="color: rgb(163, 151, 124)"] { color: #909192 !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is([style*="solid rgb(57, 50, 71)"], [style*="solid rgb(81, 72, 97)"]) { border-color: #030405 !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is([style*="dashed rgb(57, 50, 71)"], [style*="solid rgb(74, 66, 87)"]) { border-color: #3a3b3d !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) [style*="solid rgb(255, 92, 32)"] { border-color: #0a84ff !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :not(button)[style*="background: rgb(23, 16, 32)"] { background: #181818 !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :not(button)[style*="background: rgb(27, 21, 41)"] { background: #1e1e1e !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :not(button)[style*="background: rgb(33, 26, 45)"] { background: #232323 !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :not(button)[style*="background: rgb(11, 7, 19)"] { background: #0a0a0a !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :not(button)[style*="background: rgb(36, 16, 24)"] { background: #231315 !important; border-color: #4b151f !important; }
+    html.in-studio.in-studio .n8n-settings [style*="linear-gradient(145deg, rgb(255, 253, 246)"] { background: linear-gradient(145deg, #262626, #171717) !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is([style*="rgb(162, 86, 79)"], [style*="rgb(255, 155, 148)"], [style*="rgb(255, 122, 115)"]) { color: #ff9a9a !important; border-color: #4b151f !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) [style*="background: rgb(49, 92, 62)"] { background: #1c4a28 !important; border-color: #2f7a45 !important; color: #e7e8eb !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is([style*="background: rgb(160, 127, 58)"], button[style*="background: rgb(255, 92, 32)"], button[style*="linear-gradient(30deg, rgb(253, 137, 37)"]) { background: #10467c !important; border-color: #075cb3 !important; color: #e7e8eb !important; }
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is(button[style*="background: rgb(160, 127, 58)"], button[style*="background: rgb(255, 92, 32)"], button[style*="linear-gradient(30deg, rgb(253, 137, 37)"]):hover { border-color: #0a84ff !important; }
+    html.in-studio .n8n-settings .n8n-rotation-dot { background: #0a84ff; box-shadow: 0 0 0 3px rgba(10,132,255,.16); }
+    html.in-studio .n8n-settings .n8n-rotation-cadence { color: #909192; font-size: 12.5px; }
+    html.in-studio .n8n-settings .n8n-message-row { border-color: #030405; background: #181818; border-radius: 4px; }
+    html.in-studio .n8n-settings .n8n-message-row:hover { border-color: #3a3b3d; background: #1e1e1e; }
+
+    /* small print stays readable at this scale */
+    html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) :is([style*="font-size: 10px"], [style*="font-size: 11px"], [style*="font-size: 11.5px"], [style*="font-size: 12px"], [style*="font-size: 12.5px"]) { font-size: 13px !important; }
+    html.in-studio .n8n-settings .n8n-choice-label { font-size: 13px; letter-spacing: .1em; }
+    html.in-studio .n8n-settings .n8n-rotation-status { font-size: 13px; }
+    html.in-studio.in-studio .n8n-settings .n8n-settings-section {
+      margin: 18px -14px 12px !important; padding: 6px 14px !important; border-top: 1px solid #020304; border-bottom: 1px solid rgba(255,255,255,.15) !important;
+      background: linear-gradient(#1e1e1e, #151515); color: #b8b9bb !important; font-size: 12.5px !important; font-weight: 600; letter-spacing: .08em !important;
+    }
+    html.in-studio.in-studio .n8n-settings .n8n-settings__header + .n8n-settings-section { margin-top: 0 !important; border-top: 0; }
+    html.in-studio .n8n-settings::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border: 2px solid #121313; }
+    html.in-studio .n8n-settings::-webkit-scrollbar-track { background: #121313; }
   </style>
 </helmet>
 
@@ -982,7 +1091,7 @@
             <sc-if value="{{ card.spotlight }}" hint-placeholder-val="">
               <div style="position:absolute;top:-64px;left:50%;white-space:nowrap;font-family:'Jost',sans-serif;font-size:21px;letter-spacing:.34em;text-transform:uppercase;color:{{ accent }};animation:badgePop .7s ease both;z-index:7">✶ &nbsp;just arrived&nbsp; ✶</div>
             </sc-if>
-            <div style="animation:{{ card.anim }};position:relative;width:100%;height:{{ card.h }}px;background-image:{{ card.paperImg }};background-color:{{ card.tintBg }};border-radius:6px;box-shadow:{{ card.shadow }};display:flex">
+            <div style="animation:{{ card.anim }};position:relative;width:100%;height:{{ card.h }}px;background-image:{{ card.paperImg }};background-size:{{ card.paperSize }};background-position:center;background-color:{{ card.tintBg }};border-radius:6px;box-shadow:{{ card.shadow }};display:flex">
               <!-- washi tape -->
               <div style="position:absolute;top:-15px;left:50%;transform:translateX(-50%) rotate(-2deg);width:{{ card.tapeW }}px;height:32px;background:{{ card.tapeBg }};border-left:1px dashed rgba(160,127,58,.35);border-right:1px dashed rgba(160,127,58,.35);box-shadow:0 2px 5px rgba(60,45,20,.14);z-index:4"></div>
               <!-- side photo panel -->
@@ -1005,7 +1114,7 @@
                     <div ref="{{ card.setTip }}" style="position:absolute;left:0;top:0;width:10px;height:10px;border-radius:50%;background:{{ accent }};box-shadow:0 0 16px 4px {{ tipGlow }};opacity:0;will-change:transform;pointer-events:none"></div>
                   </sc-if>
                   <sc-if value="{{ card.showInkImg }}" hint-placeholder-val="">
-                    <div style="position:absolute;inset:0;background-image:url('{{ card.inkImg }}');background-size:contain;background-position:center;background-repeat:no-repeat"></div>
+                    <div style="position:absolute;inset:0;background-image:url('{{ card.inkImg }}');background-size:contain;background-position:center;background-repeat:no-repeat;filter:{{ card.inkFilter }}"></div>
                   </sc-if>
                   <sc-if value="{{ card.hasText }}" hint-placeholder-val="{{ true }}">
                     <div style="font-family:{{ card.font }};font-style:{{ card.fontStyle }};font-size:{{ card.textSize }}px;line-height:{{ card.textLineHeight }};color:{{ card.inkHex }};padding:{{ card.textPadTop }}px {{ card.textRightInset }}px 0 {{ card.textLeftInset }}px;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:0;animation:inkReveal 1.5s ease both">{{ card.text }}</div>
@@ -1033,7 +1142,7 @@
               </div>
               <!-- polaroid selfie -->
               <sc-if value="{{ card.polaroid }}" hint-placeholder-val="">
-                <div style="position:absolute;top:-30px;right:26px;transform:rotate(3.5deg);background:#fffdf8;padding:9px 9px 30px;box-shadow:0 14px 30px rgba(20,14,6,.35);border-radius:2px;z-index:5">
+                <div style="position:absolute;top:-30px;right:26px;transform:rotate(3.5deg);background:{{ card.polaroidBg }};padding:9px 9px 30px;box-shadow:0 14px 30px rgba(20,14,6,.35);border-radius:2px;z-index:5">
                   <div style="position:relative;width:{{ card.polW }}px;height:{{ card.polW }}px;overflow:hidden">
                     <img src="{{ card.selfie }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ card.polaroidPhotoPosition }};transform:scale({{ card.polaroidPhotoZoom }});transform-origin:{{ card.polaroidPhotoPosition }};pointer-events:none;user-select:none">
                   </div>
@@ -1049,10 +1158,10 @@
         <div style="width:330px;flex:none;display:flex;flex-direction:column;gap:16px">
           <div style="font-size:15px;letter-spacing:.3em;text-transform:uppercase;color:{{ subColor }};padding-left:4px">Up next</div>
           <sc-for list="{{ railCards }}" as="mini" hint-placeholder-count="3">
-            <div style="position:relative;height:150px;background-image:{{ mini.paperImg }};background-color:{{ mini.tintBg }};border-radius:5px;box-shadow:{{ mini.shadow }};padding:16px 18px;display:flex;flex-direction:column;transform:rotate({{ mini.rot }}deg);animation:fadeIn .5s ease both">
+            <div style="position:relative;height:150px;background-image:{{ mini.paperImg }};background-size:{{ mini.paperSize }};background-position:center;background-color:{{ mini.tintBg }};border-radius:5px;box-shadow:{{ mini.shadow }};padding:16px 18px;display:flex;flex-direction:column;transform:rotate({{ mini.rot }}deg);animation:fadeIn .5s ease both">
               <div style="flex:1;position:relative;min-height:0;overflow:hidden">
                 <sc-if value="{{ mini.inkImg }}" hint-placeholder-val="">
-                  <div style="position:absolute;inset:0;background-image:url('{{ mini.inkImg }}');background-size:contain;background-position:center;background-repeat:no-repeat"></div>
+                  <div style="position:absolute;inset:0;background-image:url('{{ mini.inkImg }}');background-size:contain;background-position:center;background-repeat:no-repeat;filter:{{ mini.inkFilter }}"></div>
                 </sc-if>
                 <sc-if value="{{ mini.hasText }}" hint-placeholder-val="{{ true }}">
                   <div style="font-family:{{ mini.font }};font-style:{{ mini.fontStyle }};font-size:19px;line-height:{{ mini.textLineHeight }};color:{{ mini.inkHex }};padding-left:{{ mini.textLeftInset }}px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden">{{ mini.text }}</div>
@@ -1087,6 +1196,9 @@
               <div style="position:relative;width:76px;height:76px;flex:none;border-radius:8px;overflow:hidden;background:linear-gradient(145deg,#2a2238,#171020);border:1px solid rgba(209,206,206,.2);box-shadow:0 14px 30px rgba(5,2,10,.42),inset 0 1px 0 rgba(255,255,255,.08)">
                 <sc-if value="{{ showLowerThirdPhoto }}" hint-placeholder-val="">
                   <div style="position:absolute;inset:0;background-image:url('{{ lowerThirdPhoto }}');background-size:cover;background-position:center"></div>
+                </sc-if>
+                <sc-if value="{{ showLowerThirdLogo }}" hint-placeholder-val="">
+                  <div style="position:absolute;inset:8px;background-image:url('{{ brandLogo }}');background-size:contain;background-repeat:no-repeat;background-position:center"></div>
                 </sc-if>
                 <sc-if value="{{ showLowerThirdInitials }}" hint-placeholder-val="{{ true }}">
                   <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Jost',sans-serif;font-size:25px;font-weight:500;color:#d1cece">{{ monogramShort }}</div>
@@ -1814,6 +1926,47 @@
               </sc-for>
             </div>
           </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Note cards on the big screen</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <sc-for list="{{ cardBgPills }}" as="p" hint-placeholder-count="3">
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+              </sc-for>
+            </div>
+            <span style="font-size:12.5px;color:#8a7d63">{{ cardBgNote }}</span>
+            <sc-if value="{{ hasCardBgImage }}" hint-placeholder-val="">
+              <div style="display:flex;align-items:center;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:10px 12px">
+                <div style="width:112px;height:62px;flex:none;border-radius:6px;border:1px solid #ddd2ba;background-color:#10131c;background-image:{{ cardBgThumb }};background-size:cover;background-position:center"></div>
+                <div style="flex:1;min-width:0;display:flex;gap:8px;flex-wrap:wrap">
+                  <button onClick="{{ pickCardBg }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Change picture</button>
+                  <button onClick="{{ removeCardBg }}" style="border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Remove picture</button>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ cardBgIsImage }}" hint-placeholder-val="">
+              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Darken the picture - {{ cfgCardBgDim }}%</span><input class="wed-range" type="range" min="0" max="80" step="5" value="{{ cfgCardBgDim }}" onInput="{{ onCardBgDim }}" style="width:100%"></label>
+            </sc-if>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Big screen background</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <sc-for list="{{ stageBgPills }}" as="p" hint-placeholder-count="2">
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+              </sc-for>
+            </div>
+            <sc-if value="{{ hasStageBgImage }}" hint-placeholder-val="">
+              <div style="display:flex;align-items:center;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:10px 12px">
+                <div style="width:112px;height:62px;flex:none;border-radius:6px;border:1px solid #ddd2ba;background-color:#10131c;background-image:{{ stageBgThumb }};background-size:cover;background-position:center"></div>
+                <div style="flex:1;min-width:0;display:flex;gap:8px;flex-wrap:wrap">
+                  <button onClick="{{ pickStageBg }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Change picture</button>
+                  <button onClick="{{ removeStageBg }}" style="border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Remove picture</button>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ stageBgIsImage }}" hint-placeholder-val="">
+              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Darken the picture - {{ cfgStageBgDim }}%</span><input class="wed-range" type="range" min="0" max="80" step="5" value="{{ cfgStageBgDim }}" onInput="{{ onStageBgDim }}" style="width:100%"></label>
+            </sc-if>
+          </div>
           <div class="n8n-choice-group">
             <div class="n8n-choice-head">
               <span class="n8n-choice-label">Selfie placement</span>
@@ -2094,6 +2247,8 @@
   <input ref="{{ setCaptureInput }}" type="file" accept="image/*" capture="user" onChange="{{ onFilePicked }}" style="display:none">
   <input ref="{{ setFileInput }}" type="file" accept="image/*" onChange="{{ onFilePicked }}" style="display:none">
   <input ref="{{ setLowerThirdPhotoInput }}" type="file" accept="image/*" onChange="{{ onLowerThirdPhotoPicked }}" style="display:none">
+  <input ref="{{ setCardBgInput }}" type="file" accept="image/*" onChange="{{ onCardBgPicked }}" style="display:none">
+  <input ref="{{ setStageBgInput }}" type="file" accept="image/*" onChange="{{ onStageBgPicked }}" style="display:none">
 
   <!-- toast -->
   <sc-if value="{{ toastShow }}" hint-placeholder-val="">
@@ -2164,11 +2319,17 @@ class Component extends DCLogic {
     smartWriter: true,
     presentation: false,
     channels: { pen: true, type: true, whatsapp: true, telegram: true },
-    waNumber: '+1 555 0199 214',
-    tgHandle: 'AmaraDavid_NotesBot',
+    waNumber: '',
+    tgHandle: '',
     customTheme: { bg: '#0e0918', glow: '#21172f', accent: '#ff5c20', title: '#f5f3f7', sub: '#8f8998' },
     lowerThirdPhoto: null,
     lowerThirdPhotoEnabled: false,
+    cardBg: 'paper',
+    cardBgImage: null,
+    cardBgDim: 30,
+    stageBgOn: false,
+    stageBgImage: null,
+    stageBgDim: 20,
     showQr: true,
     qrSourceCode: 'main-qr',
     qrRhythm: 'cycle',
@@ -2313,7 +2474,7 @@ class Component extends DCLogic {
       vw: window.innerWidth || 1280, vh: window.innerHeight || 800,
       idx: 0, cycle: 0, spotlightId: null,
       randomBeat: Math.floor(Date.now() / (Math.max(3, parseInt(cfg.seconds, 10) || 8) * 1000)),
-      settingsOpen: false, presentMenuOpen: false, padOpen: false, padTab,
+      settingsOpen: document.documentElement.classList.contains('in-studio'), presentMenuOpen: false, padOpen: false, padTab,
       camOpen: false, camShot: null, camError: '', camReady: false,
       photoPromptOpen: false, photoEditorOpen: false, photoCropDraggingStyle: '',
       padInk: 0, padNib: 1, padTint: 0, padName: this.signedInGuestName(), padSelfie: null, padSelfieCrops: this.defaultSelfieCrops(), strokeCount: 0,
@@ -2601,6 +2762,104 @@ class Component extends DCLogic {
     clearTimeout(this._toastT);
     this.setState({ toast: text });
     this._toastT = setTimeout(() => this.setState({ toast: '' }), 3400);
+  }
+
+  // ---------- backgrounds on the big screen ----------
+  // Light paper glares on an LED wall. 'dark' and 'image' give the note cards a dark face, or the host's own
+  // picture, and show the writing in a light ink. 'paper' keeps the paper each guest picked.
+  cardBgMode(cfg) {
+    const mode = cfg && cfg.cardBg;
+    if (mode === 'image') return cfg.cardBgImage ? 'image' : 'dark';
+    return mode === 'dark' ? 'dark' : 'paper';
+  }
+  lightInk(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return '#f3f1ea';
+    const n = parseInt(m[1], 16);
+    const mix = (v) => Math.round(v + (255 - v) * 0.82);
+    return 'rgb(' + mix(n >> 16 & 255) + ',' + mix(n >> 8 & 255) + ',' + mix(n & 255) + ')';
+  }
+  inkOn(hex) { return this.cardBgMode(this.state.cfg) === 'paper' ? hex : this.lightInk(hex); }
+  cssUrl(value) {
+    let v = String(value || '');
+    if (v.indexOf('data:') === 0) {
+      // A picture still held as data has a ";" in it, which cuts short the style it is written into.
+      // It is handed over under a short local address instead.
+      const key = v.length + ':' + v.slice(-64);
+      this.picUrls = this.picUrls || {};
+      if (this.picUrls[key] === undefined) {
+        try {
+          const bin = atob(v.slice(v.indexOf(',') + 1));
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          this.picUrls[key] = URL.createObjectURL(new Blob([bytes], { type: v.slice(5, v.indexOf(';')) }));
+        } catch (err) { this.picUrls[key] = ''; }
+      }
+      v = this.picUrls[key];
+    }
+    return "url('" + v.split("'").join('%27') + "')";
+  }
+  dimOf(value) { return Math.max(0, Math.min(80, Number(value) || 0)) / 100; }
+  cardSkin(cfg, tintIdx) {
+    const t = this.TINTS[tintIdx % this.TINTS.length];
+    const mode = this.cardBgMode(cfg);
+    if (mode === 'paper') {
+      const p = this.paper(tintIdx, cfg.cardStyle);
+      return { dark: false, lines: true, img: p.img, size: 'auto', bg: p.bg, tape: t.line + 'cc', panel: t.line, edge: '', inkFilter: 'none', polaroid: '#fffdf8', ink: (hex) => hex };
+    }
+    const dark = { dark: true, tape: 'rgba(255,255,255,.22)', panel: 'rgba(255,255,255,.07)', edge: ', inset 0 0 0 1px rgba(255,255,255,.16)',
+      inkFilter: 'brightness(0) invert(1)', polaroid: '#161922', ink: (hex) => this.lightInk(hex) };
+    if (mode === 'image') {
+      const d = this.dimOf(cfg.cardBgDim);
+      return { ...dark, lines: false, img: 'linear-gradient(rgba(4,6,12,' + d + '),rgba(4,6,12,' + d + ')),' + this.cssUrl(cfg.cardBgImage), size: 'cover', bg: '#0c0f17' };
+    }
+    const line = 'rgba(255,255,255,.09)', margin = 'rgba(255,255,255,.16)';
+    const img = cfg.cardStyle === 'ruled'
+      ? 'linear-gradient(90deg, transparent 0px, transparent 76px, ' + margin + ' 76px, ' + margin + ' 78px, transparent 78px), repeating-linear-gradient(180deg, transparent 0px, transparent 45px, ' + line + ' 45px, ' + line + ' 46px)'
+      : cfg.cardStyle === 'grid'
+        ? 'repeating-linear-gradient(0deg, transparent 0px, transparent 37px, ' + line + ' 37px, ' + line + ' 38px), repeating-linear-gradient(90deg, transparent 0px, transparent 37px, ' + line + ' 37px, ' + line + ' 38px)'
+        : 'radial-gradient(140% 100% at 18% 0%, rgba(255,255,255,.08), rgba(255,255,255,0) 55%)';
+    return { ...dark, lines: true, img, size: 'auto', bg: '#10131c', panel: '#1b202d' };
+  }
+  stageBgFor(cfg, theme, s) {
+    if (!cfg.stageBgOn || !cfg.stageBgImage || s.guestMode) return theme.stage;
+    const d = this.dimOf(cfg.stageBgDim);
+    return 'linear-gradient(rgba(4,6,12,' + d + '),rgba(4,6,12,' + d + ')),' + this.cssUrl(cfg.stageBgImage) + ' center / cover no-repeat #05070c';
+  }
+  // A picture the host chose, made small enough to travel quickly. "done" gets it as a JPEG and how bright it is (0 to 1).
+  readBackground(e, maxPixels, done) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (String(file.type).indexOf('image/') !== 0) { this.showToast('Please choose a picture file'); return; }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, Math.sqrt(maxPixels / Math.max(1, img.width * img.height)));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0c0f17';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let luma = 0.3;
+      try {
+        const small = document.createElement('canvas');
+        small.width = 32;
+        small.height = 32;
+        const sctx = small.getContext('2d');
+        sctx.drawImage(c, 0, 0, 32, 32);
+        const px = sctx.getImageData(0, 0, 32, 32).data;
+        let sum = 0;
+        for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+        luma = sum / (px.length / 4) / 255;
+      } catch (err) {}
+      done(c.toDataURL('image/jpeg', 0.86), luma);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); this.showToast('That picture could not be opened'); };
+    img.src = url;
   }
 
   paper(tintIdx, style) {
@@ -3468,6 +3727,23 @@ class Component extends DCLogic {
     else this.pickLowerThirdPhoto();
   };
   removeLowerThirdPhoto = () => this.setCfg({ lowerThirdPhoto: null, lowerThirdPhotoEnabled: false });
+  setCardBgInput = (el) => { this.cardBgInput = el; };
+  setStageBgInput = (el) => { this.stageBgInput = el; };
+  pickCardBg = () => { if (this.cardBgInput) this.cardBgInput.click(); };
+  pickStageBg = () => { if (this.stageBgInput) this.stageBgInput.click(); };
+  // A bright picture is darkened more, so the light writing stays easy to read.
+  onCardBgPicked = (e) => this.readBackground(e, 1500000, (data, luma) => {
+    this.setCfg({ cardBg: 'image', cardBgImage: data, cardBgDim: luma > 0.5 ? 60 : luma > 0.28 ? 40 : 15 });
+    this.showToast('Note background updated');
+  });
+  onStageBgPicked = (e) => this.readBackground(e, 2400000, (data, luma) => {
+    this.setCfg({ stageBgOn: true, stageBgImage: data, stageBgDim: luma > 0.5 ? 55 : luma > 0.28 ? 35 : 10 });
+    this.showToast('Screen background updated');
+  });
+  removeCardBg = () => this.setCfg({ cardBgImage: null, cardBg: this.state.cfg.cardBg === 'image' ? 'dark' : this.state.cfg.cardBg });
+  removeStageBg = () => this.setCfg({ stageBgImage: null, stageBgOn: false });
+  onCardBgDim = (e) => this.setCfg({ cardBgDim: this.rangeValue(e, 30, 0, 80) });
+  onStageBgDim = (e) => this.setCfg({ stageBgDim: this.rangeValue(e, 20, 0, 80) });
   toggleStageFrame = () => this.setCfg({ showStageFrame: !this.state.cfg.showStageFrame });
   toggleQrItem = (key) => {
     const qrItems = { ...(this.state.cfg.qrItems || this.DEFAULT_CFG.qrItems) };
@@ -3691,6 +3967,9 @@ class Component extends DCLogic {
   }
   waLink(cfg) { return 'https://wa.me/' + (cfg.waNumber || '').replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent('Our note for the wall: '); }
   tgLink(cfg) { return 'https://t.me/' + (cfg.tgHandle || '').replace(/^@/, ''); }
+  // A WhatsApp or Telegram code is only worth showing once a real number or bot is set (not the old samples).
+  waReady(cfg) { const d = (cfg.waNumber || '').replace(/[^0-9]/g, ''); return d.length >= 9 && d !== '15550199214'; }
+  tgReady(cfg) { const h = (cfg.tgHandle || '').replace(/^@/, '').trim().toLowerCase(); return h.length >= 4 && h !== 'amaradavid_notesbot'; }
   baseAppUrl() {
     const base = this.state.serverBaseUrl || window.location.origin;
     return base + window.location.pathname;
@@ -3746,12 +4025,12 @@ class Component extends DCLogic {
     for (const st of msg.strokes) {
       const pts = st.pts;
       if (!pts || !pts.length) continue;
-      if (pts.length === 1) { L += 2; segs.push({ dot: true, color: st.color, x: pts[0][0], y: pts[0][1], w: pts[0][2], cum: L, len: 2 }); continue; }
+      if (pts.length === 1) { L += 2; segs.push({ dot: true, color: this.inkOn(st.color), x: pts[0][0], y: pts[0][1], w: pts[0][2], cum: L, len: 2 }); continue; }
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i];
         const len = Math.max(0.01, Math.hypot(b[0] - a[0], b[1] - a[1]));
         L += len;
-        segs.push({ color: st.color, x1: a[0], y1: a[1], x2: b[0], y2: b[1], w: (a[2] + b[2]) / 2, cum: L, len });
+        segs.push({ color: this.inkOn(st.color), x1: a[0], y1: a[1], x2: b[0], y2: b[1], w: (a[2] + b[2]) / 2, cum: L, len });
       }
     }
     if (!segs.length) return;
@@ -3803,6 +4082,7 @@ class Component extends DCLogic {
       ? { w: 800, h: 388, pad: 30, textSize: 30, nameSize: 25, polW: 104, sideW: 225, circle: 52, avatarFont: 24, tapeW: 120, sideInitialSize: 90, stamp: 60, stampNote: 8, stampNum: 20, chipSize: 11 }
       : { w: 1150, h: 620, pad: 48, textSize: 40, nameSize: 36, polW: 168, sideW: 375, circle: 74, avatarFont: 34, tapeW: 170, sideInitialSize: 170, stamp: 88, stampNote: 11, stampNum: 30, chipSize: 14 };
     const p = this.paper(msg.tint, cfg.cardStyle);
+    const skin = this.cardSkin(cfg, msg.tint);
     const style = cfg.selfieStyle;
     const isSide = style === 'side';
     const polaroid = style === 'polaroid' && !!msg.selfie;
@@ -3818,7 +4098,7 @@ class Component extends DCLogic {
     const token = msg.id + '|' + kind + '|' + this.state.cycle;
     const durBudget = cfg.seconds * 1000 * 0.62;
     const chMeta = this.CH_META[msg.channel];
-    const ruledText = cfg.cardStyle === 'ruled';
+    const ruledText = cfg.cardStyle === 'ruled' && skin.lines;
     const textLeftInset = ruledText && !isSide ? Math.max(0, 98 - dims.pad) : 0;
     const textPadTop = ruledText ? (kind === 'grid' ? 34 : 9) : 2;
     const textLineHeight = ruledText ? '46px' : '1.42';
@@ -3826,8 +4106,8 @@ class Component extends DCLogic {
     return {
       key: msg.id + '-' + kind,
       w: dims.w, h: dims.h, pad: dims.pad, rot: msg.rot || 0, anim,
-      paperImg: p.img, tintBg: p.bg, shadow: theme.shadow,
-      tapeW: dims.tapeW, tapeBg: t.line + 'cc',
+      paperImg: skin.img, paperSize: skin.size, tintBg: skin.bg, shadow: theme.shadow + skin.edge,
+      tapeW: dims.tapeW, tapeBg: skin.tape,
       spotlight: this.state.spotlightId === msg.id,
       isSide, sideW: dims.sideW,
       sideImg: isSide ? (msg.selfie || null) : null,
@@ -3835,7 +4115,7 @@ class Component extends DCLogic {
       sidePhotoZoom: sideCrop.zoom,
       sideInitial: (isSide && !msg.selfie) ? initial : null,
       sideInitialSize: dims.sideInitialSize,
-      sidePanelBg: t.line,
+      sidePanelBg: skin.panel,
       hasStrokes,
       setCanvas: hasStrokes ? this.getReplayRef(token, 'canvas', msg, durBudget) : null,
       setTip: hasStrokes ? this.getReplayRef(token, 'tip', msg, durBudget) : null,
@@ -3850,11 +4130,11 @@ class Component extends DCLogic {
       textRightInset,
       textPadTop,
       textLineHeight,
-      inkHex: msg.inkHex || '#1b2a4a',
+      inkHex: skin.ink(msg.inkHex || '#1b2a4a'), inkFilter: skin.inkFilter, polaroidBg: skin.polaroid,
       name: msg.name, nameSize: dims.nameSize,
       chip: chMeta ? chMeta.label : null,
-      chipBg: chMeta ? chMeta.soft : null,
-      chipFg: chMeta ? chMeta.fg : null,
+      chipBg: chMeta ? (skin.dark ? 'rgba(255,255,255,.14)' : chMeta.soft) : null,
+      chipFg: chMeta ? (skin.dark ? '#eef1f6' : chMeta.fg) : null,
       chipSize: dims.chipSize,
       stampNo, stampSize: dims.stamp, stampNoteSize: dims.stampNote, stampNumSize: dims.stampNum,
       polaroid, selfie: msg.selfie || null, polW: dims.polW,
@@ -3865,7 +4145,7 @@ class Component extends DCLogic {
       circlePhotoZoom: circleCrop.zoom,
       circleInitial: showInitial ? initial : null,
       circleSize: dims.circle, avatarFont: dims.avatarFont,
-      avatarBg: t.line
+      avatarBg: skin.panel
     };
   }
 
@@ -3993,15 +4273,15 @@ class Component extends DCLogic {
           const n = Math.min(3, live.length - 1);
           for (let k = 1; k <= n; k++) {
             const m = live[(idx + k) % live.length];
-            const p = this.paper(m.tint, cfg.cardStyle);
+            const sk = this.cardSkin(cfg, m.tint);
             railCards.push({
-              key: m.id + '-mini', paperImg: p.img, tintBg: p.bg, shadow: theme.shadow,
+              key: m.id + '-mini', paperImg: sk.img, paperSize: sk.size, tintBg: sk.bg, shadow: theme.shadow + sk.edge,
               rot: (k % 2 ? -0.8 : 0.8),
               inkImg: m.inkImg || null, hasText: !m.inkImg && !!m.text,
               text: m.text || '', font: m.font || "'Caveat', cursive", fontStyle: m.fontStyle || 'normal',
-              textLeftInset: cfg.cardStyle === 'ruled' ? 80 : 0,
-              textLineHeight: cfg.cardStyle === 'ruled' ? '46px' : '1.35',
-              inkHex: m.inkHex || '#1b2a4a', name: m.name
+              textLeftInset: cfg.cardStyle === 'ruled' && sk.lines ? 80 : 0,
+              textLineHeight: cfg.cardStyle === 'ruled' && sk.lines ? '46px' : '1.35',
+              inkHex: sk.ink(m.inkHex || '#1b2a4a'), inkFilter: sk.inkFilter, name: m.name
             });
           }
         }
@@ -4062,9 +4342,11 @@ class Component extends DCLogic {
     const lowerThirdPhoto = cfg.lowerThirdPhoto || '';
     const hasLowerThirdPhoto = !!lowerThirdPhoto;
     const showLowerThirdPhoto = hasLowerThirdPhoto && !!cfg.lowerThirdPhotoEnabled;
-    const showLowerThirdInitials = !showLowerThirdPhoto;
+    const brandLogo = (window.EVENT_BRAND && window.EVENT_BRAND.logo) || '';
+    const showLowerThirdLogo = !showLowerThirdPhoto && !!brandLogo;
+    const showLowerThirdInitials = !showLowerThirdPhoto && !showLowerThirdLogo;
     const lowerThirdImagePills = [
-      pill('Initials', !showLowerThirdPhoto, this.useLowerThirdInitials),
+      pill(brandLogo ? 'Logo' : 'Initials', !showLowerThirdPhoto, this.useLowerThirdInitials),
       {
         label: 'Photo',
         bg: showLowerThirdPhoto ? '#a07f3a' : 'transparent',
@@ -4163,12 +4445,12 @@ class Component extends DCLogic {
     const qi = cfg.qrItems || this.DEFAULT_CFG.qrItems;
     const qrCards = [
       qi.guest && { key: 'qg', img: this.qrUrl(guestUrl, 340), label: 'Guest app', fg: '#a07f3a', sub: this.shortUrl(guestUrl), href: guestUrl, kind: 'guest' },
-      qi.whatsapp && ch.whatsapp && { key: 'qw', img: this.qrUrl(this.waLink(cfg), 340), label: 'WhatsApp', fg: this.CH_META.whatsapp.fg, sub: cfg.waNumber, href: this.waLink(cfg), kind: 'whatsapp' },
-      qi.telegram && ch.telegram && { key: 'qt', img: this.qrUrl(this.tgLink(cfg), 340), label: 'Telegram', fg: this.CH_META.telegram.fg, sub: '@' + (cfg.tgHandle || '').replace(/^@/, ''), href: this.tgLink(cfg), kind: 'telegram' }
+      qi.whatsapp && ch.whatsapp && this.waReady(cfg) && { key: 'qw', img: this.qrUrl(this.waLink(cfg), 340), label: 'WhatsApp', fg: this.CH_META.whatsapp.fg, sub: cfg.waNumber, href: this.waLink(cfg), kind: 'whatsapp' },
+      qi.telegram && ch.telegram && this.tgReady(cfg) && { key: 'qt', img: this.qrUrl(this.tgLink(cfg), 340), label: 'Telegram', fg: this.CH_META.telegram.fg, sub: '@' + (cfg.tgHandle || '').replace(/^@/, ''), href: this.tgLink(cfg), kind: 'telegram' }
     ].filter(Boolean);
     const phoneLinks = [
-      ch.whatsapp && { key: 'lw', label: 'Open WhatsApp', href: this.waLink(cfg), bg: this.CH_META.whatsapp.accent },
-      ch.telegram && { key: 'lt', label: 'Open Telegram', href: this.tgLink(cfg), bg: this.CH_META.telegram.accent }
+      ch.whatsapp && this.waReady(cfg) && { key: 'lw', label: 'Open WhatsApp', href: this.waLink(cfg), bg: this.CH_META.whatsapp.accent },
+      ch.telegram && this.tgReady(cfg) && { key: 'lt', label: 'Open Telegram', href: this.tgLink(cfg), bg: this.CH_META.telegram.accent }
     ].filter(Boolean);
 
     // wall QR
@@ -4317,7 +4599,7 @@ class Component extends DCLogic {
     return {
       // stage + theme
       stageScale: Math.min(s.vw / 1920, s.vh / 1080),
-      stageBg: theme.stage,
+      stageBg: this.stageBgFor(cfg, theme, s),
       accent: theme.accent,
       tipGlow: theme.accent + '88',
       titleColor: theme.title,
@@ -4328,7 +4610,7 @@ class Component extends DCLogic {
       sweepC: theme.sweep,
       monogram, monogramShort,
       lowerThirdPhoto, hasLowerThirdPhoto, noLowerThirdPhoto: !hasLowerThirdPhoto,
-      showLowerThirdPhoto, showLowerThirdInitials,
+      showLowerThirdPhoto, showLowerThirdInitials, showLowerThirdLogo, brandLogo,
       particles,
 
       // heading
@@ -4588,6 +4870,24 @@ class Component extends DCLogic {
       lowerThirdImagePills,
       lowerThirdUploadLabel: hasLowerThirdPhoto ? 'Change photo' : 'Upload photo',
       removeLowerThirdPhoto: this.removeLowerThirdPhoto,
+      cardBgPills: [pill('Light paper', this.cardBgMode(cfg) === 'paper', () => this.setCfg({ cardBg: 'paper' })), pill('Dark', this.cardBgMode(cfg) === 'dark', () => this.setCfg({ cardBg: 'dark' })),
+        pill('Your picture', this.cardBgMode(cfg) === 'image', () => (cfg.cardBgImage ? this.setCfg({ cardBg: 'image' }) : this.pickCardBg()))],
+      cardBgNote: this.cardBgMode(cfg) === 'image' ? 'Your picture sits behind every note, and the writing turns light.'
+        : this.cardBgMode(cfg) === 'dark' ? 'Dark cards with light writing: easier on the eye on an LED wall.' : 'Light paper, in the colour each guest picked.',
+      cardBgIsImage: this.cardBgMode(cfg) === 'image',
+      hasCardBgImage: !!cfg.cardBgImage,
+      cardBgThumb: cfg.cardBgImage ? this.cssUrl(cfg.cardBgImage) : 'none',
+      cfgCardBgDim: Math.round(this.dimOf(cfg.cardBgDim) * 100),
+      onCardBgDim: this.onCardBgDim, pickCardBg: this.pickCardBg, removeCardBg: this.removeCardBg,
+      setCardBgInput: this.setCardBgInput, onCardBgPicked: this.onCardBgPicked,
+      stageBgPills: [pill('Theme colours', !(cfg.stageBgOn && cfg.stageBgImage), () => this.setCfg({ stageBgOn: false })),
+        pill('Your picture', !!(cfg.stageBgOn && cfg.stageBgImage), () => (cfg.stageBgImage ? this.setCfg({ stageBgOn: true }) : this.pickStageBg()))],
+      stageBgIsImage: !!(cfg.stageBgOn && cfg.stageBgImage),
+      hasStageBgImage: !!cfg.stageBgImage,
+      stageBgThumb: cfg.stageBgImage ? this.cssUrl(cfg.stageBgImage) : 'none',
+      cfgStageBgDim: Math.round(this.dimOf(cfg.stageBgDim) * 100),
+      onStageBgDim: this.onStageBgDim, pickStageBg: this.pickStageBg, removeStageBg: this.removeStageBg,
+      setStageBgInput: this.setStageBgInput, onStageBgPicked: this.onStageBgPicked,
       qrRhythmPills: [qrRhythmPill('Pop in sometimes', 'cycle'), qrRhythmPill('Always show', 'always')],
       qrRhythmAria: qrRhythm === 'cycle' ? 'true' : 'false',
       qrRhythmBg: qrRhythm === 'cycle' ? '#a07f3a' : '#d9cdb2',
