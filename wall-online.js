@@ -1,0 +1,806 @@
+/*
+ * Message Wall, guest sign-in and quiz - online mode.
+ *
+ * When the pages are published on GitHub Pages there is no local server,
+ * so this script answers their /api/... requests itself and stores
+ * everything in Supabase (database + photo storage + host sign-in).
+ * The pages themselves are unchanged: they still ask for /api/state,
+ * /api/guest-access, /api/quiz/state and so on.
+ *
+ * Needs window.WALL_ONLINE = { supabaseUrl, supabaseKey } (wall-config.js),
+ * where supabaseKey is the PUBLIC anon / publishable key, never a secret key.
+ */
+(function () {
+  'use strict';
+
+  var C = window.WALL_ONLINE || {};
+  if (!C.supabaseUrl || !C.supabaseKey) return;
+
+  var BASE = String(C.supabaseUrl).trim().replace(/\/+$/, '');
+  var KEY = String(C.supabaseKey).trim();
+  var JWT_KEY = /^eyJ/.test(KEY);
+  var BUCKET = 'wall-media';
+  var STORAGE_REL = '/storage/v1/object/public/';
+  var SESSION_KEY = 'wall_online_session_v1';
+  var GUEST_REFRESH_MS = 60000;
+  var OFFLINE = 'No internet connection. Check your mobile data or Wi-Fi and try again.';
+  var NOT_SET_UP = 'The wall database is not set up yet. Run supabase/setup.sql in the Supabase SQL editor.';
+  var realFetch = window.fetch.bind(window);
+
+  var params = new URLSearchParams(location.search);
+  // The quiz page has its own views: guests by default, ?view=host and ?view=screen.
+  var onQuizPage = /\/quiz(\.html)?$/i.test(location.pathname);
+  // The control room (studio.html) is a host page; its output window (?out) is a screen.
+  var onStudio = /\/studio(\.html)?$/i.test(location.pathname);
+  var quizView = onQuizPage ? params.get('view') : '';
+  var guestMode = onQuizPage ? (quizView !== 'host' && quizView !== 'screen')
+    : (params.get('guest') === '1' || params.get('view') === 'guest');
+  var ledMode = onQuizPage ? quizView === 'screen'
+    : (params.get('display') === 'led' || params.get('view') === 'led' || (onStudio && params.has('out')));
+  var hostMode = !guestMode && !ledMode;
+  // Guests and screens can be pinned to one wall with ?e=<wall-id>;
+  // otherwise they follow the wall the host made active.
+  var pinnedWall = hostMode ? null : (cleanId(params.get('e') || params.get('wall')) || null);
+
+  function cleanId(v) {
+    return String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 64);
+  }
+
+  // ---------- small helpers ---------------------------------------------------
+
+  function apiError(status, message) {
+    var e = new Error(message);
+    e.status = status;
+    return e;
+  }
+
+  function respond(status, obj) {
+    return new Response(JSON.stringify(obj), {
+      status: status,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  }
+
+  function canon(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; })
+      .map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+  }
+
+  function withoutMeta(m) {
+    var o = {};
+    Object.keys(m || {}).forEach(function (k) {
+      if (k !== '_rev' && k !== 'via' && m[k] !== undefined) o[k] = m[k];
+    });
+    return o;
+  }
+
+  function absUrl(v) {
+    return typeof v === 'string' && v.indexOf(STORAGE_REL) === 0 ? BASE + v : v;
+  }
+
+  function relUrl(v) {
+    return typeof v === 'string' && v.indexOf(BASE + STORAGE_REL) === 0 ? v.slice(BASE.length) : v;
+  }
+
+  function fromServerMsg(n) {
+    var m = {};
+    Object.keys(n).forEach(function (k) { m[k] = n[k]; });
+    m.selfie = absUrl(m.selfie);
+    m.inkImg = absUrl(m.inkImg);
+    if (!m.channel) m.channel = (m.inkImg || m.strokes) ? 'pen' : 'type';
+    return m;
+  }
+
+  function fromServerCfg(cfg) {
+    if (!cfg || typeof cfg !== 'object') return cfg || null;
+    var c = {};
+    Object.keys(cfg).forEach(function (k) { c[k] = cfg[k]; });
+    c.lowerThirdPhoto = absUrl(c.lowerThirdPhoto);
+    return c;
+  }
+
+  function byTime(a, b) {
+    return ((a.ts || 0) - (b.ts || 0)) || (String(a.id) < String(b.id) ? -1 : 1);
+  }
+
+  function whenReady(fn) {
+    if (document.body) fn();
+    else document.addEventListener('DOMContentLoaded', fn, { once: true });
+  }
+
+  // ---------- host session (Supabase Auth) ------------------------------------
+
+  function loadSession() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      return s && s.access_token && s.refresh_token ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function storeSession(d) {
+    var prev = loadSession() || {};
+    var s = {
+      access_token: d.access_token,
+      refresh_token: d.refresh_token,
+      expires_at: d.expires_at || (Math.floor(Date.now() / 1000) + (d.expires_in || 3600)),
+      email: (d.user && d.user.email) || prev.email || ''
+    };
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+    return s;
+  }
+
+  function clearSession() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+
+  var refreshing = null;
+  function hostToken(force) {
+    var s = loadSession();
+    if (!s) return Promise.resolve(null);
+    if (!force && s.expires_at && Date.now() / 1000 < s.expires_at - 90) {
+      return Promise.resolve(s.access_token);
+    }
+    if (refreshing) return refreshing;
+    refreshing = (async function () {
+      var r;
+      try {
+        r = await realFetch(BASE + '/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          headers: { apikey: KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: s.refresh_token })
+        });
+      } catch (e) {
+        throw apiError(503, OFFLINE);
+      }
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.access_token) return storeSession(d).access_token;
+      // Another tab may have refreshed the session a moment ago.
+      var again = loadSession();
+      if (again && again.refresh_token !== s.refresh_token) return again.access_token;
+      clearSession();
+      sessionEnded('Your host sign-in has ended. Please sign in again.');
+      return null;
+    })();
+    refreshing.then(clear, clear);
+    function clear() { refreshing = null; }
+    return refreshing;
+  }
+
+  async function signIn(email, password) {
+    var r;
+    try {
+      r = await realFetch(BASE + '/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        headers: { apikey: KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email, password: password })
+      });
+    } catch (e) {
+      throw new Error(OFFLINE);
+    }
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok || !d.access_token) {
+      throw new Error(d.error_description || d.msg || d.message || 'Sign-in failed');
+    }
+    storeSession(d);
+  }
+
+  async function signOut() {
+    var s = loadSession();
+    clearSession();
+    if (s) {
+      try {
+        await realFetch(BASE + '/auth/v1/logout', {
+          method: 'POST',
+          headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token }
+        });
+      } catch (e) {}
+    }
+    location.replace(pageUrl({ host: '1' }));
+  }
+
+  // ---------- Supabase requests ----------------------------------------------
+
+  async function call(path, opts, asHost) {
+    var headers = { apikey: KEY };
+    Object.keys(opts.headers || {}).forEach(function (k) { headers[k] = opts.headers[k]; });
+    var r = null;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      var token = asHost ? await hostToken(attempt > 0) : null;
+      if (token) headers.Authorization = 'Bearer ' + token;
+      else if (JWT_KEY) headers.Authorization = 'Bearer ' + KEY;
+      else delete headers.Authorization;
+      try {
+        r = await realFetch(BASE + path, {
+          method: opts.method || 'POST',
+          headers: headers,
+          body: opts.body,
+          cache: 'no-store'
+        });
+      } catch (e) {
+        throw apiError(503, OFFLINE);
+      }
+      if (r.status === 401 && token && attempt === 0) continue;
+      break;
+    }
+    return r;
+  }
+
+  async function rpc(fn, args, asHost) {
+    var r = await call('/rest/v1/rpc/' + fn, {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {})
+    }, asHost);
+    var text = await r.text();
+    var data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) {}
+    if (!r.ok) {
+      var code = data && data.code;
+      var msg = (data && (data.message || data.error_description || data.msg || data.error))
+        || ('The wall service answered ' + r.status);
+      if (code === 'PGRST202' || code === '42883') msg = NOT_SET_UP;
+      // PT401 is the database asking a guest to sign in with their name; its own words are kept.
+      else if (r.status === 401 && code !== 'PT401') msg = 'Please sign in again as the wall host';
+      throw apiError(r.status === 401 ? 401 : (r.status || 500), msg);
+    }
+    return data;
+  }
+
+  // ---------- photos (Supabase Storage) --------------------------------------
+
+  var EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+  var uploaded = new Map();
+
+  async function sha256Hex(bytes) {
+    if (window.crypto && crypto.subtle) {
+      var h = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.prototype.map.call(new Uint8Array(h), function (b) {
+        return ('0' + b.toString(16)).slice(-2);
+      }).join('');
+    }
+    var rnd = new Uint8Array(16);
+    crypto.getRandomValues(rnd);
+    return Array.prototype.map.call(rnd, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  async function uploadDataUrl(dataUrl, wallId, folder, asHost, label) {
+    var memo = wallId + '|' + folder + '|' + dataUrl.length + '|' + dataUrl.slice(-64);
+    if (uploaded.has(memo)) return uploaded.get(memo);
+    var m = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]*)$/i.exec(dataUrl);
+    var mime = m ? m[1].toLowerCase().replace('image/jpg', 'image/jpeg') : '';
+    if (!m || !EXT[mime]) throw apiError(400, label + ' is not a supported image');
+    var bin = atob(m[2].replace(/\s+/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (bytes.length > 6 * 1024 * 1024) throw apiError(413, label + ' is too large');
+    var path = wallId + '/' + folder + '/' + (await sha256Hex(bytes)).slice(0, 32) + '.' + EXT[mime];
+    var r = await call('/storage/v1/object/' + BUCKET + '/' + path, {
+      headers: { 'Content-Type': mime, 'x-upsert': 'false', 'cache-control': 'max-age=31536000' },
+      body: new Blob([bytes], { type: mime })
+    }, asHost);
+    if (!r.ok) {
+      var d = await r.json().catch(function () { return {}; });
+      var dup = r.status === 409 || String(d.statusCode) === '409'
+        || /already exists|duplicate/i.test(String(d.message || d.error || ''));
+      if (!dup) {
+        throw apiError(r.status === 413 ? 413 : 502,
+          label + ' could not be uploaded' + (d.message ? ' (' + d.message + ')' : '') + '. Please try again.');
+      }
+    }
+    var rel = STORAGE_REL + BUCKET + '/' + path;
+    uploaded.set(memo, rel);
+    return rel;
+  }
+
+  async function removeWallPhotos(wallId) {
+    var folders = [wallId + '/guest', wallId + '/host'];
+    for (var f = 0; f < folders.length; f++) {
+      for (var round = 0; round < 50; round++) {
+        var r = await call('/storage/v1/object/list/' + BUCKET, {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prefix: folders[f], limit: 1000, offset: 0 })
+        }, true);
+        if (!r.ok) return;
+        var items = (await r.json().catch(function () { return []; })) || [];
+        var names = items.map(function (it) { return it && it.name; }).filter(Boolean);
+        if (!names.length) break;
+        await call('/storage/v1/object/' + BUCKET, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prefixes: names.map(function (n) { return folders[f] + '/' + n; }) })
+        }, true);
+        if (names.length < 1000) break;
+      }
+    }
+  }
+
+  // ---------- local copy of the wall ------------------------------------------
+
+  var store = {
+    loaded: false, withNotes: false, wallId: null, rev: -1, cfg: null,
+    project: null, projects: [], canUndo: false, isHost: false, lastSync: 0,
+    notes: new Map(), canon: new Map()
+  };
+  // What the page was last given: only notes the page has seen may be
+  // removed when it saves, so a guest note that just arrived is never lost.
+  var delivered = { token: null, ids: new Set() };
+
+  function noteCanon(id) {
+    if (!store.canon.has(id)) store.canon.set(id, canon(withoutMeta(store.notes.get(id))));
+    return store.canon.get(id);
+  }
+
+  function meta(extra) {
+    var out = {
+      updatedAt: delivered.token,
+      project: store.project,
+      projects: store.isHost ? store.projects : [],
+      canUndo: !!store.canUndo,
+      baseUrl: '',
+      lanUrls: [],
+      projectsRoot: 'Online'
+    };
+    Object.keys(extra || {}).forEach(function (k) { out[k] = extra[k]; });
+    return out;
+  }
+
+  function deliver(extra) {
+    var list = Array.from(store.notes.values()).sort(byTime).map(fromServerMsg);
+    delivered = {
+      token: (store.wallId || 'none') + '@' + store.rev + (store.withNotes ? '' : ':settings'),
+      ids: new Set(list.map(function (m) { return String(m.id); }))
+    };
+    var out = meta(extra);
+    out.cfg = fromServerCfg(store.cfg);
+    out.messages = list;
+    return out;
+  }
+
+  async function doSync(force) {
+    var asHost = hostMode && !!loadSession();
+    var withNotes = !guestMode;
+    var since = store.loaded && store.withNotes === withNotes ? store.rev : 0;
+    if (store.loaded && !force) {
+      var v = await rpc('wall_version', { p_wall: pinnedWall }, false);
+      if (v && v.id === store.wallId && v.rev === store.rev) {
+        store.lastSync = Date.now();
+        return;
+      }
+      if (!v || v.id !== store.wallId) since = 0;
+    }
+    var d = await rpc('wall_sync', { p_wall: pinnedWall, p_since: since, p_notes: withNotes }, asHost);
+    if (since > 0 && d.project.id !== store.wallId) {
+      since = 0;
+      d = await rpc('wall_sync', { p_wall: pinnedWall, p_since: 0, p_notes: withNotes }, asHost);
+    }
+    if (since === 0) {
+      store.notes = new Map();
+      store.canon = new Map();
+    }
+    (d.notes || []).forEach(function (n) {
+      var id = String(n.id);
+      if (n.removed) store.notes.delete(id);
+      else store.notes.set(id, n);
+      store.canon.delete(id);
+    });
+    store.loaded = true;
+    store.withNotes = withNotes;
+    store.wallId = d.project.id;
+    store.rev = d.rev;
+    store.cfg = d.cfg || null;
+    store.project = d.project;
+    store.projects = d.projects || [];
+    store.canUndo = !!d.canUndo;
+    store.isHost = !!d.isHost;
+    store.lastSync = Date.now();
+    if (hostMode && asHost && !d.isHost) notAHost();
+  }
+
+  // Every change to the local copy runs one at a time, in order.
+  var chain = Promise.resolve();
+  function queued(task) {
+    var p = chain.then(task);
+    chain = p.catch(function () {});
+    return p;
+  }
+
+  var pendingGet = null;
+  function getState() {
+    if (pendingGet) return pendingGet;
+    pendingGet = queued(async function () {
+      if (hostMode && !loadSession()) throw apiError(401, 'Sign in as the wall host');
+      if (guestMode && store.loaded && Date.now() - store.lastSync < GUEST_REFRESH_MS) return deliver();
+      await doSync(false);
+      return deliver();
+    });
+    pendingGet.then(done, done);
+    function done() { pendingGet = null; }
+    return pendingGet;
+  }
+
+  function requireHost() {
+    if (!hostMode || !loadSession()) throw apiError(403, 'Sign in as the wall host to change the wall');
+  }
+
+  async function cfgToServer(cfg, wallId) {
+    if (!cfg || typeof cfg !== 'object') return cfg || null;
+    var c = {};
+    Object.keys(cfg).forEach(function (k) { if (cfg[k] !== undefined) c[k] = cfg[k]; });
+    if (typeof c.lowerThirdPhoto === 'string' && c.lowerThirdPhoto.indexOf('data:') === 0) {
+      c.lowerThirdPhoto = await uploadDataUrl(c.lowerThirdPhoto, wallId, 'host', true, 'Photo');
+    } else {
+      c.lowerThirdPhoto = relUrl(c.lowerThirdPhoto);
+    }
+    return c;
+  }
+
+  async function msgToServer(m, wallId) {
+    var o = withoutMeta(m);
+    o.id = String(m.id);
+    var fields = ['selfie', 'inkImg'];
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      if (typeof o[f] === 'string' && o[f].indexOf('data:') === 0) {
+        o[f] = await uploadDataUrl(o[f], wallId, 'host', true, f === 'selfie' ? 'Selfie' : 'Handwritten note');
+      } else if (o[f] !== undefined) {
+        o[f] = relUrl(o[f]);
+      }
+    }
+    return o;
+  }
+
+  // The host page saves the whole wall; send only what actually changed.
+  function saveState(body) {
+    return queued(async function () {
+      requireHost();
+      if (!store.loaded || !store.withNotes) {
+        await doSync(true);
+        throw apiError(409, 'The wall was still loading. Please make that change again.');
+      }
+      var wallId = store.wallId;
+      var cfgOut = await cfgToServer(body && body.cfg, wallId);
+      var cfgChanged = canon(cfgOut) !== canon(store.cfg);
+      var posted = new Set();
+      var upserts = [];
+      var list = body && Array.isArray(body.messages) ? body.messages : [];
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (!m || typeof m !== 'object' || m.id === undefined || m.id === null) continue;
+        var id = String(m.id);
+        if (posted.has(id)) continue;
+        posted.add(id);
+        var sm = await msgToServer(m, wallId);
+        if (!store.notes.has(id) || noteCanon(id) !== canon(withoutMeta(sm))) upserts.push(sm);
+      }
+      var deletes = [];
+      delivered.ids.forEach(function (id) {
+        if (!posted.has(id) && store.notes.has(id)) deletes.push(id);
+      });
+      if (cfgChanged || upserts.length || deletes.length) {
+        await rpc('wall_host_apply', {
+          p_wall: wallId,
+          p_cfg: cfgOut,
+          p_cfg_changed: cfgChanged,
+          p_upserts: upserts,
+          p_deletes: deletes
+        }, true);
+        store.cfg = cfgOut;
+        store.canUndo = true;
+        upserts.forEach(function (sm) {
+          var prev = store.notes.get(sm.id);
+          var n = {};
+          Object.keys(sm).forEach(function (k) { n[k] = sm[k]; });
+          n.via = prev && prev.via ? prev.via : 'host';
+          store.notes.set(sm.id, n);
+          store.canon.delete(sm.id);
+        });
+        deletes.forEach(function (id) {
+          store.notes.delete(id);
+          store.canon.delete(id);
+        });
+        delivered.ids = posted;
+      }
+      return meta();
+    });
+  }
+
+  function guestMessage(body) {
+    return queued(async function () {
+      var msg = body && body.message;
+      if (!msg || typeof msg !== 'object') throw apiError(400, 'A guest message is required');
+      if (!store.loaded) await doSync(true);
+      var wallId = store.wallId;
+      var note = {};
+      ['channel', 'text', 'font', 'fontStyle', 'name', 'tint', 'inkHex', 'rot', 'sourceCode',
+        'selfieCrops', 'strokes'].forEach(function (k) {
+        if (msg[k] !== undefined) note[k] = msg[k];
+      });
+      // The guest's sign-in travels with the note; the database checks it.
+      if (body.guestToken) note.guestToken = String(body.guestToken).slice(0, 96);
+      if (msg.selfie) {
+        note.selfie = String(msg.selfie).indexOf('data:') === 0
+          ? await uploadDataUrl(msg.selfie, wallId, 'guest', false, 'Your photo')
+          : relUrl(msg.selfie);
+      }
+      if (msg.inkImg) {
+        note.inkImg = String(msg.inkImg).indexOf('data:') === 0
+          ? await uploadDataUrl(msg.inkImg, wallId, 'guest', false, 'Your handwriting')
+          : relUrl(msg.inkImg);
+      }
+      var res = await rpc('wall_submit_note', { p_wall: wallId, p_note: note }, hostMode && !!loadSession());
+      return deliver({ submitted: fromServerMsg(res.submitted) });
+    });
+  }
+
+  function messageAction(body) {
+    return queued(async function () {
+      requireHost();
+      if (!store.loaded) await doSync(true);
+      var res = await rpc('wall_moderate', {
+        p_wall: store.wallId,
+        p_action: body && body.action,
+        p_id: body && body.id ? String(body.id) : null
+      }, true);
+      await doSync(false);
+      return deliver({ action: res.action, affectedIds: res.affectedIds || [] });
+    });
+  }
+
+  function projectAction(body) {
+    return queued(async function () {
+      requireHost();
+      if (!store.loaded) await doSync(true);
+      var action = body && body.action;
+      if (action === 'create') {
+        await rpc('wall_create', { p_name: String(body.name || '') }, true);
+      } else if (action === 'select') {
+        await rpc('wall_select', { p_id: String(body.id || '') }, true);
+      } else if (action === 'delete') {
+        var gone = String(body.id || store.wallId || '');
+        await rpc('wall_delete', { p_id: gone }, true);
+        removeWallPhotos(gone).catch(function () {});
+      } else if (action === 'clear') {
+        await rpc('wall_clear', { p_wall: store.wallId }, true);
+      } else if (action === 'undo') {
+        await rpc('wall_undo', { p_wall: store.wallId }, true);
+      } else {
+        throw apiError(400, 'Unknown project action');
+      }
+      if (action === 'create' || action === 'select' || action === 'delete') store.loaded = false;
+      await doSync(true);
+      return deliver();
+    });
+  }
+
+  // ---------- guest sign-in and the quiz ----------------------------------------
+
+  // Each of these is one database function, which gets the page's own request.
+  var QUIZ_FN = {
+    'guest-access': 'wall_guest_access',
+    'guest-register': 'wall_guest_register',
+    'quiz/state': 'wall_quiz_state',
+    'quiz/play': 'wall_quiz_play',
+    'quiz/answer': 'wall_quiz_answer',
+    'quiz/host': 'wall_quiz_host'
+  };
+
+  async function quizCall(route, body) {
+    var asHost = route === 'quiz/host' || (route === 'quiz/state' && body.role === 'host');
+    if (asHost && !loadSession()) throw apiError(403, 'Sign in as the wall host to run the quiz');
+    try {
+      return await rpc(QUIZ_FN[route], { p_wall: pinnedWall, p_body: body }, asHost);
+    } catch (err) {
+      if (asHost && err.status === 403 && loadSession()) notAHost();
+      throw err;
+    }
+  }
+
+  // ---------- answer the pages' /api requests --------------------------------
+
+  var API_RE = /\/api\/(state|guest-message|message-action|projects|project|info|guest-access|guest-register|quiz\/(?:state|play|answer|host))$/;
+
+  async function handle(route, method, rawBody) {
+    try {
+      var body = {};
+      if (typeof rawBody === 'string' && rawBody) body = JSON.parse(rawBody);
+      if (!body || typeof body !== 'object') body = {};
+      if (method === 'GET' && (route === 'state' || route === 'info')) {
+        return respond(200, await getState());
+      }
+      if (method === 'GET' && route === 'projects') {
+        requireHost();
+        return respond(200, await getState());
+      }
+      if (method === 'POST' && route === 'state') return respond(200, await saveState(body));
+      if (method === 'POST' && route === 'guest-message') return respond(200, await guestMessage(body));
+      if (method === 'POST' && route === 'message-action') return respond(200, await messageAction(body));
+      if (method === 'POST' && route === 'project') return respond(200, await projectAction(body));
+      if (method === 'POST' && QUIZ_FN[route]) return respond(200, await quizCall(route, body));
+      return respond(404, { error: 'Not found' });
+    } catch (err) {
+      if (!err.status) console.error('[wall online]', err);
+      return respond(err.status || 500, { error: err.message || 'Something went wrong' });
+    }
+  }
+
+  window.fetch = function (input, init) {
+    try {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var u = new URL(url, location.href);
+      var match = u.origin === location.origin && API_RE.exec(u.pathname);
+      if (match) {
+        var method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+        return handle(match[1], method, init && init.body);
+      }
+    } catch (e) {}
+    return realFetch(input, init);
+  };
+
+  // ---------- host sign-in screen ----------------------------------------------
+
+  function pageUrl(set) {
+    var u = new URL(location.href);
+    u.searchParams.delete('host');
+    u.searchParams.delete('signout');
+    Object.keys(set || {}).forEach(function (k) { u.searchParams.set(k, set[k]); });
+    return u.toString();
+  }
+
+  // Where guests start: the home page, with Messages and Quiz.
+  function homeUrl() {
+    var u = new URL(location.pathname.replace(/[^/]*$/, '') + 'quiz.html', location.origin);
+    u.searchParams.set('view', 'home');
+    var e = cleanId(params.get('e') || params.get('wall'));
+    if (e) u.searchParams.set('e', e);
+    return u.toString();
+  }
+
+  var CSS = [
+    '#wall-signin{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;',
+    'padding:20px;background:radial-gradient(circle at 50% 30%,#2a1620,#0d0a10 70%);font-family:Jost,system-ui,sans-serif}',
+    '#wall-signin .card{width:100%;max-width:380px;background:#17121a;border:1px solid #3a2b33;border-radius:16px;',
+    'padding:28px 26px;color:#f4ece4;box-shadow:0 20px 60px rgba(0,0,0,.5)}',
+    '#wall-signin .kicker{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#d9a77a;margin:0 0 8px}',
+    '#wall-signin h1{font-size:26px;font-weight:500;margin:0 0 6px}',
+    '#wall-signin p.sub{font-size:14px;color:#b9aaa0;margin:0 0 20px;line-height:1.5}',
+    '#wall-signin label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#b9aaa0;margin:12px 0 6px}',
+    '#wall-signin input{width:100%;box-sizing:border-box;padding:12px 13px;border-radius:10px;border:1px solid #4a3a42;',
+    'background:#0f0c11;color:#f4ece4;font-size:16px;outline:none}',
+    '#wall-signin input:focus{border-color:#e0763a}',
+    '#wall-signin button{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;font-size:15px;font-weight:500;',
+    'letter-spacing:.04em;color:#fff;background:linear-gradient(90deg,#e0763a,#c7372f);cursor:pointer}',
+    '#wall-signin button[disabled]{opacity:.6;cursor:wait}',
+    '#wall-signin .err{min-height:20px;margin:12px 0 0;font-size:14px;color:#ff9b94;line-height:1.4}',
+    '#wall-signin .alt{display:block;margin-top:16px;font-size:13px;color:#b9aaa0;text-align:center}',
+    '#wall-signin .alt a{color:#e9b48a}',
+    '#wall-host-pill{position:fixed;left:12px;bottom:12px;z-index:2147482000;font:12px Jost,system-ui,sans-serif;',
+    'color:#f4ece4;background:rgba(20,14,20,.82);border:1px solid #3a2b33;border-radius:999px;padding:6px 12px;',
+    'opacity:.55;transition:opacity .2s}',
+    '#wall-host-pill:hover{opacity:1}',
+    '#wall-host-pill a{color:#e9b48a;margin-left:8px;cursor:pointer;text-decoration:underline}'
+  ].join('');
+
+  function addCss() {
+    if (document.getElementById('wall-online-css')) return;
+    var st = document.createElement('style');
+    st.id = 'wall-online-css';
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+
+  function showSignIn(message) {
+    whenReady(function () {
+      addCss();
+      var wrap = document.getElementById('wall-signin');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'wall-signin';
+        wrap.innerHTML =
+          '<form class="card" novalidate>' +
+          '<p class="kicker">Message Wall</p>' +
+          '<h1>Host sign in</h1>' +
+          '<p class="sub">Sign in to run the wall and the quiz: approve notes, change the look and open the screens.</p>' +
+          '<label for="wall-email">Email</label>' +
+          '<input id="wall-email" type="email" autocomplete="username" required>' +
+          '<label for="wall-pass">Password</label>' +
+          '<input id="wall-pass" type="password" autocomplete="current-password" required>' +
+          '<button type="submit">Sign in</button>' +
+          '<p class="err" role="alert"></p>' +
+          '<span class="alt">Not the host? <a class="guest-link">Go to the guest page</a></span>' +
+          '</form>';
+        document.body.appendChild(wrap);
+        wrap.querySelector('.guest-link').href = homeUrl();
+        var form = wrap.querySelector('form');
+        form.addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          var btn = form.querySelector('button');
+          var err = form.querySelector('.err');
+          var email = form.querySelector('#wall-email').value.trim();
+          var pass = form.querySelector('#wall-pass').value;
+          if (!email || !pass) {
+            err.textContent = 'Enter the host email and password.';
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = 'Signing in...';
+          err.textContent = '';
+          try {
+            await signIn(email, pass);
+            location.replace(pageUrl());
+          } catch (e) {
+            err.textContent = e.message || 'Sign-in failed';
+            btn.disabled = false;
+            btn.textContent = 'Sign in';
+          }
+        });
+      }
+      wrap.querySelector('.err').textContent = message || '';
+      var first = wrap.querySelector('#wall-email');
+      if (first && !first.value) first.focus();
+    });
+  }
+
+  function showHostPill() {
+    whenReady(function () {
+      addCss();
+      if (document.getElementById('wall-host-pill')) return;
+      var s = loadSession() || {};
+      var pill = document.createElement('div');
+      pill.id = 'wall-host-pill';
+      pill.appendChild(document.createTextNode('Host' + (s.email ? ': ' + s.email : '')));
+      var a = document.createElement('a');
+      a.textContent = 'Sign out';
+      a.addEventListener('click', function () { signOut(); });
+      pill.appendChild(a);
+      document.body.appendChild(pill);
+    });
+  }
+
+  var endedShown = false;
+  function sessionEnded(message) {
+    if (!hostMode || endedShown) return;
+    endedShown = true;
+    showSignIn(message);
+  }
+
+  var notHostShown = false;
+  function notAHost() {
+    if (notHostShown) return;
+    notHostShown = true;
+    whenReady(function () {
+      addCss();
+      var s = loadSession() || {};
+      var wrap = document.createElement('div');
+      wrap.id = 'wall-signin';
+      wrap.innerHTML =
+        '<div class="card"><p class="kicker">Message Wall</p><h1>Not a host account</h1>' +
+        '<p class="sub"></p><button type="button">Sign out</button></div>';
+      wrap.querySelector('.sub').textContent = (s.email || 'This account') +
+        ' is signed in but is not a wall host yet. In Supabase, run: select public.wall_add_host(\'' +
+        (s.email || 'you@example.com') + '\');';
+      wrap.querySelector('button').addEventListener('click', function () { signOut(); });
+      document.body.appendChild(wrap);
+    });
+  }
+
+  // ---------- where to go on load -------------------------------------------------
+
+  if (hostMode) {
+    if (params.has('signout')) {
+      clearSession();
+      location.replace(pageUrl({ host: '1' }));
+    } else if (!loadSession()) {
+      // The quiz host page asks for the sign-in; the plain address takes guests to their home page.
+      if (params.has('host') || onQuizPage || onStudio) showSignIn('');
+      else location.replace(homeUrl());
+    } else {
+      if (params.has('host')) history.replaceState(null, '', pageUrl());
+      showHostPill();
+    }
+  }
+
+  window.WALL_ONLINE_ACTIVE = true;
+})();
