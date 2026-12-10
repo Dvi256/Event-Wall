@@ -26,6 +26,17 @@
   var PROVIDERS_KEY = 'wall_online_providers_v1';
   // Other ways to sign in that Supabase can offer. A button shows only for one that is switched on there.
   var PROVIDER_NAMES = { github: 'GitHub' };
+  // A host can also sign in with a short username, for example "admin". The username is the
+  // start of the account's email and the rest is this Supabase project's own address, which
+  // takes no mail: "admin" is the account admin@<project>.supabase.co. The owner makes that
+  // account in Supabase (Authentication > Users); its password is kept only by Supabase.
+  var USERNAME_DOMAIN = (function () {
+    try { return new URL(BASE).hostname || 'event-wall.invalid'; } catch (e) { return 'event-wall.invalid'; }
+  })();
+  function accountEmail(login) {
+    var v = String(login || '').trim().toLowerCase();
+    return !v || v.indexOf('@') >= 0 ? v : v + '@' + USERNAME_DOMAIN;
+  }
   var PROVIDER_ICONS = {
     github: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
   };
@@ -143,7 +154,7 @@
 
   // "via" is given at a new sign-in ('email' or 'github'); a refresh keeps what was stored.
   // Only Supabase's own two tokens are kept, never a token for the GitHub account itself.
-  function storeSession(d, via) {
+  function storeSession(d, via, label) {
     var prev = via ? {} : (loadSession() || {});
     var about = (d.user && d.user.user_metadata) || {};
     var s = {
@@ -152,7 +163,7 @@
       expires_at: d.expires_at || (Math.floor(Date.now() / 1000) + (d.expires_in || 3600)),
       email: (d.user && d.user.email) || prev.email || '',
       via: via || prev.via || '',
-      name: via ? (via === 'email' ? '' : String(about.user_name || about.preferred_username || '').slice(0, 80)) : (prev.name || '')
+      name: via ? (via === 'email' ? String(label || '').slice(0, 80) : String(about.user_name || about.preferred_username || '').slice(0, 80)) : (prev.name || '')
     };
     try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
     return s;
@@ -195,7 +206,9 @@
     return refreshing;
   }
 
-  async function signIn(email, password) {
+  // "login" is a username or a full email.
+  async function signIn(login, password) {
+    var email = accountEmail(login);
     var r;
     try {
       r = await realFetch(BASE + '/auth/v1/token?grant_type=password', {
@@ -210,7 +223,7 @@
     if (!r.ok || !d.access_token) {
       throw new Error(d.error_description || d.msg || d.message || 'Sign-in failed');
     }
-    storeSession(d, 'email');
+    storeSession(d, 'email', String(login).indexOf('@') >= 0 ? '' : String(login).trim().toLowerCase());
   }
 
   // ---------- signing in with GitHub (through Supabase) ------------------------
@@ -961,8 +974,8 @@
           '<p class="kicker">Event Wall</p>' +
           '<h1>Host sign in</h1>' +
           '<p class="sub">Sign in to run the wall and the quiz: approve notes, change the look and open the screens.</p>' +
-          '<label for="wall-email">Email</label>' +
-          '<input id="wall-email" type="email" autocomplete="username" required>' +
+          '<label for="wall-email">Username or email</label>' +
+          '<input id="wall-email" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>' +
           '<label for="wall-pass">Password</label>' +
           '<input id="wall-pass" type="password" autocomplete="current-password" required>' +
           '<button type="submit">Sign in</button>' +
@@ -977,17 +990,21 @@
           ev.preventDefault();
           if (wrap.classList.contains('busy')) return;
           var btn = form.querySelector('button[type="submit"]');
-          var email = form.querySelector('#wall-email').value.trim();
+          var login = form.querySelector('#wall-email').value.trim();
           var pass = form.querySelector('#wall-pass').value;
-          if (!email || !pass) {
-            say(wrap, 'Enter the host email and password.');
+          if (!login || !pass) {
+            say(wrap, 'Enter the username (or email) and the password.');
+            return;
+          }
+          if (login.indexOf('@') < 0 && !/^[a-z0-9._-]{1,40}$/i.test(login)) {
+            say(wrap, 'A username has only letters, numbers, dots and dashes.');
             return;
           }
           setBusy(wrap, true);
           btn.textContent = 'Signing in...';
           say(wrap, '');
           try {
-            await signIn(email, pass);
+            await signIn(login, pass);
             location.replace(pageUrl(onWall ? { host: '1' } : null));
           } catch (e) {
             say(wrap, e.message || 'Sign-in failed');
@@ -1018,7 +1035,8 @@
       var s = loadSession() || {};
       var pill = document.createElement('div');
       pill.id = 'wall-host-pill';
-      pill.appendChild(document.createTextNode('Host' + (s.email || s.name ? ': ' + (s.email || s.name) : '')));
+      var who = s.via === 'email' && s.name ? s.name : (s.email || s.name);
+      pill.appendChild(document.createTextNode('Host' + (who ? ': ' + who : '')));
       var a = document.createElement('a');
       a.textContent = 'Sign out';
       a.addEventListener('click', function () { signOut(); });
@@ -1052,6 +1070,7 @@
         '<button type="button" class="plain out">Sign out</button></div>';
       var account = s.name && PROVIDER_NAMES[s.via]
         ? 'The ' + PROVIDER_NAMES[s.via] + ' account ' + s.name
+        : s.via === 'email' && s.name ? 'The username ' + s.name
         : (s.email || 'This account');
       wrap.querySelector('.who').textContent = account + ' is signed in, but it is not a host of this wall yet.';
       wrap.querySelector('.how').textContent = 'The owner of the wall makes it one in Supabase, in the SQL Editor, with:';
