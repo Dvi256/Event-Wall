@@ -318,6 +318,10 @@
     if (/^flow_state|bad_code_verifier/.test(code)) {
       return 'The ' + label + ' sign-in took too long or was started twice. Please try again.';
     }
+    if (/exchange external code/i.test(text)) {
+      return label + ' did not accept the secret key saved in Supabase. The owner of the wall pastes the Client Secret ' +
+        'again there, under Authentication > Sign In / Providers > ' + label + '.';
+    }
     if (/email/i.test(code + ' ' + text)) {
       return label + ' did not pass on a confirmed email address. Confirm your email with ' + label + ' and try again.';
     }
