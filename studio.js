@@ -1267,7 +1267,7 @@
       if (kind === 'quiz') {
         return [Q('open', 'Open the quiz to guests', !(open && st !== 'play' && !inShow)), Q('close', 'Close answers…', !(open && st === 'play')),
           Q('show', 'Start the results show', !(open && (st === 'play' || st === 'closed'))), '-', Q('show-back', 'Back one step', !inShow), Q('show-next', 'Next step', !inShow),
-          Q('show-auto', 'Auto steps', !inShow, inShow && q.show && q.show.auto), Q('show-exit', 'End the show…', !inShow), '-', V('design:quiz', 'Questions and prizes…'), ['x-quiz', 'Export quiz results']];
+          Q('show-auto', 'Auto steps', !inShow, inShow && q.show && q.show.auto), Q('show-exit', 'End the show…', !inShow), '-', V('design:quiz', 'Questions and prizes…'), ['chart-demo', 'Preview the result charts'], ['x-quiz', 'Export quiz results']];
       }
       if (kind === 'output') {
         return [['output', 'Open the output window'], ['guest-win', 'Open the guest screen'], '-', ['open-live', 'Open the scene on air in a new tab'], ['open-next', 'Open the next scene in a new tab', '', false, none], '-',
@@ -1695,6 +1695,7 @@
       }
       else if (act === 'copy') copyText(d('copy'));
       else if (act === 'open') openPage(d('url'), 'Screen page');
+      else if (act === 'chart-demo') openPage(withPin(DIR + 'quiz.html?view=screen&demo=1'), 'Result charts, with sample answers');
       else if (act === 'x-notes') exportNotes();
       else if (act === 'x-guests') exportGuests();
       else if (act === 'x-quiz') exportQuiz();

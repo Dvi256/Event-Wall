@@ -10,12 +10,12 @@
   const params = new URLSearchParams(window.location.search);
   const VIEW = params.get('view') === 'host' ? 'host' : params.get('view') === 'screen' ? 'screen' : 'guest';
   const HOME = VIEW === 'guest' && params.get('view') === 'home';   // the guests' home screen
+  const DEMO = VIEW === 'screen' && params.has('demo');             // a preview of the result charts, with sample answers
   const PIN = String(params.get('e') || params.get('wall') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 64);
   const LETTERS = ['A', 'B', 'C', 'D'];
   const CLS = ['a', 'b', 'c', 'd'];
   const TIMES = [10, 15, 20, 30, 45, 60];
-  const SETTING_IDS = ['set-mode', 'set-title', 'set-win', 'set-names', 'set-reg', 'set-theme'];
-  const RING = 2 * Math.PI * 48;   // length of the pie chart's ring, in drawing units
+  const SETTING_IDS = ['set-mode', 'set-title', 'set-win', 'set-names', 'set-reg', 'set-theme', 'set-chart'];
   const FINAL_WAIT_MS = 7000;      // phones wait while the big screen names the winners
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const app = document.getElementById('app');
@@ -200,6 +200,7 @@
   }
 
   async function poll() {
+    if (DEMO) return;   // the preview shows its own sample answers and never asks for the real ones
     if (polling) {
       pollAgain = true;
       return;
@@ -290,17 +291,38 @@
   }
 
   // Counts up to a number. The number is written first, so it is right even if timers stall.
-  function countUp(id, value) {
-    const el = document.getElementById(id);
+  function countUp(target, value, suffix) {
+    const el = typeof target === 'string' ? document.getElementById(target) : target;
+    const end = suffix || '';
     if (!el) return;
-    el.textContent = num(value);
+    clearInterval(el._count);
+    el.textContent = num(value) + end;
     if (reduced || value < 2) return;
     const started = Date.now();
-    const timer = setInterval(() => {
+    el._count = setInterval(() => {
       const t = Math.min(1, (Date.now() - started) / 1400);
-      el.textContent = num(Math.round(value * (1 - Math.pow(1 - t, 3))));
-      if (t >= 1) clearInterval(timer);
+      el.textContent = num(Math.round(value * (1 - Math.pow(1 - t, 3)))) + end;
+      if (t >= 1) clearInterval(el._count);
     }, 40);
+  }
+
+  // The same, but only for a new figure: a screen that is redrawn every second does not count again.
+  function countTo(el, value, suffix) {
+    const key = value + '|' + (suffix || '');
+    if (!el || el._shown === key) return;
+    el._shown = key;
+    countUp(el, value, suffix);
+  }
+
+  // Fills a ring to a share of its length. With "parts", the ring is cut into that many pieces instead.
+  function ringTo(id, share, len, parts) {
+    const el = document.querySelector(`[data-ring="${id}"]`);
+    if (!el) return;
+    const cut = parts > 1 && parts <= 40 ? 3 : 0;
+    const part = Math.max(0, Math.min(1, share));
+    el.classList.toggle('cut', !!cut);
+    el.style.opacity = part > 0 ? 1 : 0;
+    el.style.strokeDasharray = cut ? `${(len / parts - cut).toFixed(2)} ${cut}` : `${(part * len).toFixed(2)} ${len.toFixed(2)}`;
   }
 
   function renderScreen(p) {
@@ -368,15 +390,7 @@
           : '<div class="empty">No points yet.</div>'}
       </div>`));
     } else if (p === 'ended') {
-      const rows = S.leaderboard || [];
-      const spot = (i, cls) => (rows[i] ? `<div class="${cls}"><b>${i + 1}</b><span>${esc(rows[i].name)}</span><em>${num(rows[i].points)} pts</em></div>` : '');
-      const rest = rows.slice(3, 8).map((r, i) => `${i + 4}. ${esc(r.name)}`).join(' &nbsp;&middot;&nbsp; ');
-      frame(['ended', rows.map(r => r.name + r.points).join(','), base].join('|'), () => page(`<div class="final">
-        <div class="kicker">Final results</div>
-        <h1>${rows.length ? 'Congratulations!' : 'Thank you for playing!'}</h1>
-        <div class="podium">${spot(1, 'p2')}${spot(0, 'p1')}${spot(2, 'p3')}</div>
-        ${rest ? `<p class="rest">${rest}</p>` : ''}
-      </div>`));
+      showFinal(page, base);   // the same podium as the results show: third place is named first
     }
     setHtml('players', chip);
   }
@@ -419,16 +433,29 @@
     }
     const kind = S.show.kind;
     if (kind === 'intro') {
+      const ring = 2 * Math.PI * 52;
+      const gauge = (id, label) => `<div class="gauge"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring" cx="60" cy="60" r="52"/><circle class="arc" data-ring="${id}" cx="60" cy="60" r="52" style="stroke-dasharray:0 ${ring.toFixed(2)};opacity:0"/></svg>
+        <div class="gauge-mid"><b id="${id}"></b><span>${label}</span><small id="${id}-sub"></small></div></div>`;
       const built = frame(['show-intro', base].join('|'), () => page(`<div class="mid">
         <div class="kicker">${esc(S.title)}</div>
         <h1>The results are in</h1>
-        ${tiles([['c-playing', 'guests played'], ['c-answers', 'answers'], ['c-total', plural(S.total, 'question', 'questions')]], 'big')}
+        <div class="gauges">${gauge('c-playing', 'guests played')}${gauge('c-answers', 'answers')}${gauge('c-total', plural(S.total, 'question', 'questions'))}</div>
         <p class="note">Let's see how the room answered.</p>
       </div>`));
       if (built) {
+        const possible = S.playing * S.total;
+        const fill = () => {
+          ringTo('c-playing', S.players ? S.playing / S.players : 0, ring);
+          ringTo('c-answers', possible ? S.answers / possible : 0, ring);
+          ringTo('c-total', S.total ? 1 : 0, ring, S.total);
+        };
         countUp('c-playing', S.playing);
         countUp('c-answers', S.answers);
         countUp('c-total', S.total);
+        setHtml('c-playing-sub', S.players ? `of ${num(S.players)} signed in` : '');
+        setHtml('c-answers-sub', possible ? `${Math.round(S.answers / possible * 100)}% of every answer possible` : '');
+        if (reduced) fill();
+        else setTimeout(fill, 80);
       }
     } else if (kind === 'votes' || kind === 'answer') {
       showQuestion(page, base);
@@ -440,30 +467,54 @@
     return played;
   }
 
+  // ---------- results show: the charts ----------
+  // Four ways to draw how the room answered. The host picks one, or lets each question take the next.
+  const CHARTS = ['bars', 'donut', 'dots', 'pie'];
+  const DOT_MAX = 60;   // the tallest column of dots never holds more than this many
+  const ICON_BOLT = 'M13 2 4 14h6l-1 8 9-12h-6z';
+  const ICON_PEAK = 'M3 20 9.5 8l3.5 6 2.5-4L21 20z';
+  const ICON_STAR = 'm12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z';
+  function chartKind() {
+    const asked = params.get('chart') || (S && S.chart) || 'auto';
+    return CHARTS.includes(asked) ? asked : CHARTS[(S.index || 0) % CHARTS.length];
+  }
+  const ringSize = kind => (kind === 'pie' ? 27 : 45);   // the circle a pie or a donut is drawn along
+
+
+
   // One question of the results show. The same picture serves both steps: first how the
   // room answered, then the correct answer is marked on it.
   function showQuestion(page, base) {
     const q = S.question;
-    const built = frame(['show-q', S.index, q.id, base].join('|'), () => page(`<div class="rs" id="rs">
-      <div class="kicker" id="rs-kicker"></div>
+    const kind = chartKind();
+    const each = fn => q.options.map((text, o) => fn(text, o)).join('');
+    const value = '<div class="vb-val"><strong>&#10003; Correct</strong><em data-val></em><small data-sub></small></div>';
+    const r = ringSize(kind);
+    const len = (2 * Math.PI * r).toFixed(2);
+    const hero = kind === 'bars'
+      ? `<div class="vb">${each((text, o) => `<div class="vb-col ${CLS[o]}" data-mark="${o}" style="--i:${o}"><div class="vb-plot">${value}<i></i></div><b>${LETTERS[o]}</b></div>`)}</div>`
+      : kind === 'dots'
+        ? `<div class="dm">${each((text, o) => `<div class="dm-col ${CLS[o]}" data-mark="${o}" style="--i:${o}"><div class="dm-plot">${value}<div class="dm-dots" data-dots></div></div><b>${LETTERS[o]}</b></div>`)}</div>`
+        : `<div class="pc ${kind}">
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="halo" cx="60" cy="60" r="58.6"/><circle class="ring" cx="60" cy="60" r="${r}"/>${each((text, o) => `<circle class="arc ${CLS[o]}" data-mark="${o}" cx="60" cy="60" r="${r}" style="stroke-dasharray:0 ${len}"/>`)}</svg>
+            ${each((text, o) => `<b data-tag="${o}" aria-hidden="true">${LETTERS[o]}</b>`)}
+            ${kind === 'donut' ? '<div class="pie-mid"><b id="rs-mid"></b><span id="rs-mid-label"></span></div>' : ''}
+          </div>`;
+    const built = frame(['show-q', S.index, q.id, kind, base].join('|'), () => page(`<div class="rs k-${kind}" id="rs" data-kind="${kind}">
+      <div class="rs-top"><div class="kicker" id="rs-kicker"></div>${kind === 'donut' ? '' : '<div class="rs-stat"><b id="rs-mid"></b><span id="rs-mid-label"></span></div>'}</div>
       <h2 class="q-text${sizeOf(q.text)}">${esc(q.text)}</h2>
       <div class="rs-body">
-        <div class="donut">
-          <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ring" cx="60" cy="60" r="48"/>${q.options.map((text, o) => `<circle class="arc ${CLS[o]}" data-arc="${o}" cx="60" cy="60" r="48" style="stroke-dasharray:0 ${RING.toFixed(2)}"/>`).join('')}</svg>
-          ${q.options.map((text, o) => `<b data-tag="${o}" aria-hidden="true">${LETTERS[o]}</b>`).join('')}
-          <div class="donut-mid"><b id="rs-mid"></b><span id="rs-mid-label"></span></div>
-        </div>
-        <div class="rows${q.options.length < 4 ? ' few' : ''}">${q.options.map((text, o) => `<div class="row ${CLS[o]}" data-row="${o}">
-          <div class="row-top"><b>${LETTERS[o]}</b><span>${esc(text)}</span><strong>Correct</strong><em data-pct></em></div>
-          <div class="track"><i data-bar></i></div>
+        <div class="rs-hero">${hero}</div>
+        <div class="lgn${q.options.length < 4 ? ' few' : ''}">${each((text, o) => `<div class="lgn-row ${CLS[o]}" data-row="${o}" style="--i:${o}">
+          <b>${LETTERS[o]}</b><span>${esc(text)}</span><strong>&#10003; Correct</strong><small data-cnt></small><em><i data-pct></i><small>%</small></em>
           <div class="chips" data-chips></div>
-        </div>`).join('')}</div>
+        </div>`)}</div>
       </div>
       <div class="rs-foot" id="rs-foot"></div>
     </div>`));
     if (built && !reduced) {
       paintQuestion(false);
-      setTimeout(() => paintQuestion(true), 80);   // the bars and the ring grow from nothing
+      setTimeout(() => paintQuestion(true), 80);   // the bars, the ring and the dots grow from nothing
     } else {
       paintQuestion(true);
     }
@@ -472,49 +523,112 @@
   function paintQuestion(marks) {
     const box = document.getElementById('rs');
     if (!box || !S || !S.show || !S.question || !S.counts) return;
+    const kind = box.dataset.kind;
     const revealed = S.show.kind === 'answer';
     const total = S.answered || 0;
-    const gap = S.counts.filter(Boolean).length > 1 ? 1.6 : 0;
+    const pcts = S.counts.map(count => (total ? Math.round(count / total * 100) : 0));   // each rounded by itself, as the highlights are
+    const most = Math.max(1, Math.max.apply(null, S.counts));
+    const len = 2 * Math.PI * ringSize(kind);
+    const gap = S.counts.filter(Boolean).length > 1 ? (kind === 'pie' ? .7 : 1.4) : 0;
+    const reach = kind === 'pie' ? 31 : 37.5;   // how far from the middle the letters sit, in hundredths of the width
+    const perDot = Math.max(1, Math.ceil(most / DOT_MAX));
     const winners = S.winners || [];
+    const refit = [];
     let start = 0;
     setHtml('rs-kicker', `${qLabel()} &middot; ${revealed ? 'the answer' : 'how the room answered'}`);
-    setHtml('rs-mid', revealed ? (total ? Math.round((S.correctCount || 0) / total * 100) : 0) + '%' : num(total));
+    countTo(document.getElementById('rs-mid'), revealed ? (total ? Math.round((S.correctCount || 0) / total * 100) : 0) : total, revealed ? '%' : '');
     setHtml('rs-mid-label', revealed ? 'got it right' : plural(total, 'answer', 'answers'));
+    if (kind === 'dots' && marks) sizeDots(box, Math.ceil(most / perDot));
     S.counts.forEach((count, o) => {
       const row = box.querySelector(`[data-row="${o}"]`);
-      const arc = box.querySelector(`[data-arc="${o}"]`);
+      const mark = box.querySelector(`[data-mark="${o}"]`);
       const tag = box.querySelector(`[data-tag="${o}"]`);
-      if (!row || !arc || !tag) return;
+      if (!row || !mark) return;
       const share = total ? count / total : 0;
       const right = revealed && o === S.correct;
       const names = S.voters && S.voters[o];
-      row.classList.toggle('correct', right);
-      row.classList.toggle('dim', revealed && !right);
-      arc.classList.toggle('dim', revealed && !right);
-      tag.classList.toggle('dim', revealed && !right);
-      put(row.querySelector('[data-pct]'), `${Math.round(share * 100)}%<small>${num(count)}</small>`);
+      [row, mark, tag].forEach(el => {
+        if (!el) return;
+        el.classList.toggle('correct', right);
+        el.classList.toggle('dim', revealed && !right);
+      });
+      countTo(row.querySelector('[data-pct]'), pcts[o]);
+      put(row.querySelector('[data-cnt]'), `${num(count)} ${plural(count, 'answer', 'answers')}`);
+      countTo(mark.querySelector('[data-val]'), pcts[o], '%');
+      put(mark.querySelector('[data-sub]'), num(count));
       const chips = row.querySelector('[data-chips]');
       const chipsHtml = names ? names.names.map(name => `<span>${esc(name)}</span>`).join('') + (names.more ? `<span class="more">+${num(names.more)} more</span>` : '') : '';
       if (chips._html !== chipsHtml) {
         put(chips, chipsHtml);
-        fitChips(chips, names ? names.more : 0);
+        refit.push([chips, names ? names.more : 0]);
       }
       if (marks) {
-        const middle = (start + share / 2) * 2 * Math.PI;
-        row.querySelector('[data-bar]').style.width = (share * 100).toFixed(1) + '%';
-        arc.style.strokeDasharray = `${Math.max(0, share * RING - gap).toFixed(2)} ${RING.toFixed(2)}`;
-        arc.style.strokeDashoffset = (-start * RING).toFixed(2);
-        tag.style.left = (50 + 40 * Math.sin(middle)).toFixed(2) + '%';
-        tag.style.top = (50 - 40 * Math.cos(middle)).toFixed(2) + '%';
-        tag.classList.toggle('on', share >= 0.07);
+        if (kind === 'bars') {
+          mark.style.setProperty('--h', (count / most).toFixed(4));
+        } else if (kind === 'dots') {
+          paintDots(mark.querySelector('[data-dots]'), count ? Math.max(1, Math.round(count / perDot)) : 0);
+        } else if (tag) {
+          const middle = (start + share / 2) * 2 * Math.PI;
+          mark.style.strokeDasharray = `${Math.max(0, share * len - gap).toFixed(2)} ${len.toFixed(2)}`;
+          mark.style.strokeDashoffset = (-start * len).toFixed(2);
+          tag.style.left = (50 + reach * Math.sin(middle)).toFixed(2) + '%';
+          tag.style.top = (50 - reach * Math.cos(middle)).toFixed(2) + '%';
+          tag.classList.toggle('on', share >= 0.07);
+        }
       }
       start += share;
     });
-    setHtml('rs-foot', revealed
+    fitList(box.querySelector('.lgn'));
+    refit.forEach(pair => fitChips(pair[0], pair[1]));
+    const scale = kind === 'dots' && perDot > 1 ? `<span class="scale">One dot = ${num(perDot)} answers</span>` : '';
+    setHtml('rs-foot', (revealed
       ? (winners.length
         ? `<span>Fastest correct</span>${winners.map((w, i) => `<span class="fast"><b>${i + 1}</b>${esc(w.name)}<em>${secs(w.ms)}</em></span>`).join('')}`
         : '<span>Nobody got this one right.</span>')
-      : `<span>${S.voters ? 'The quickest answers are named first. ' : ''}Which one is right?</span>`);
+      : `<span>${S.voters ? 'The quickest answers are named first. ' : ''}Which one is right?</span>`) + scale);
+  }
+
+  // A column of cards is made a little smaller when it would not fit its space.
+  function fitList(list) {
+    if (!list) return;
+    list.style.fontSize = '';
+    const rows = Array.from(list.children);
+    const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+    const need = rows.reduce((sum, row) => sum + row.offsetHeight, 0) + gap * (rows.length - 1);
+    const have = list.clientHeight;
+    if (have > 40 && need > have) list.style.fontSize = Math.max(.55, have / need * .985).toFixed(3) + 'em';
+  }
+
+  // One dot for each answer (or for each handful of them). Dots already drawn are left alone.
+  function paintDots(el, count) {
+    if (!el || el._count === count) return;
+    el._count = count;
+    let html = '';
+    for (let i = 0; i < count; i += 1) html += `<i style="animation-delay:${Math.min(1400, i * 22)}ms"></i>`;
+    el.innerHTML = html;
+  }
+
+  // The dots are as large as the room allows, in as many columns as suits the shape of the space.
+  function sizeDots(box, tallest) {
+    const dm = box.querySelector('.dm');
+    if (!dm || !dm.clientWidth) return;
+    const style = getComputedStyle(dm);
+    const em = parseFloat(style.fontSize) || 16;
+    const n = dm.children.length || 1;
+    const wide = (dm.clientWidth - 1.6 * em - (parseFloat(style.columnGap) || 0) * (n - 1)) / n;
+    const high = dm.clientHeight - 9 * em;   // less the figures above each column and the letter below it
+    let size = 0;
+    let cols = 5;
+    for (let c = 3; c <= 10; c += 1) {
+      const rows = Math.max(1, Math.ceil(tallest / c));
+      const fit = Math.min(wide / (c * 1.26 - .26), high / (rows * 1.26 + .04), 1.9 * em);
+      if (fit > size) {
+        size = fit;
+        cols = c;
+      }
+    }
+    dm.style.setProperty('--dot', Math.max(4, size).toFixed(2) + 'px');
+    dm.style.setProperty('--dot-cols', cols);
   }
 
   // Keeps the names to the lines there is room for, and says how many are not shown.
@@ -539,38 +653,60 @@
     const h = S.highlights;
     if (!h) return;
     const tight = h.perQuestion.length > 12;
-    const fact = (label, big, small) => `<div class="fact"><small>${esc(label)}</small><b>${esc(big)}</b><span>${esc(small)}</span></div>`;
+    const avg = h.perQuestion.length ? Math.round(h.perQuestion.reduce((sum, row) => sum + row.pct, 0) / h.perQuestion.length) : 0;
+    const arc = Math.PI * 50;
+    const fact = (icon, label, big, small) => `<div class="fact"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${icon}"/></svg></i><div><small>${esc(label)}</small><b>${esc(big)}</b><span>${esc(small)}</span></div></div>`;
     const built = frame(['show-hl', JSON.stringify(h), base].join('|'), () => page(`<div class="hl">
       <div class="kicker">Highlights</div>
       <h2>How the room did</h2>
       <div class="hl-body">
-        <div>
-          <div class="cols${tight ? ' tight' : ''}">${h.perQuestion.map((row, i) => `<div class="col"><div class="col-bar"><em>${row.pct}%</em><i data-h="${row.pct}"></i></div><b>${tight ? i + 1 : 'Q' + (i + 1)}</b></div>`).join('')}</div>
+        <div class="hl-chart">
+          <div class="cols${tight ? ' tight' : ''}" style="--avg:${avg}">
+            <div class="avg" id="hl-line"><span>Average ${avg}%</span></div>
+            ${h.perQuestion.map((row, i) => `<div class="col" style="--i:${i}"><div class="col-bar"><i data-h="${row.pct}"><em>${row.pct}%</em></i></div><b>${tight ? i + 1 : 'Q' + (i + 1)}</b></div>`).join('')}
+          </div>
           <p class="note">Share of correct answers for each question</p>
         </div>
         <div class="facts">
-          ${h.fastest ? fact('Fastest finger', h.fastest.name, `${secs(h.fastest.ms)} on question ${h.fastest.index + 1}`) : ''}
-          ${h.toughest ? fact('Toughest question', `Question ${h.toughest.index + 1}`, `${h.toughest.pct}% got it right`) : ''}
+          <div class="fact"><div class="dial"><svg viewBox="0 0 120 68" aria-hidden="true"><path class="ring" d="M10 60A50 50 0 0 1 110 60"/><path class="arc" id="hl-dial" d="M10 60A50 50 0 0 1 110 60" style="stroke-dasharray:0 ${arc.toFixed(2)};opacity:0"/></svg><b id="hl-avg"></b></div>
+            <div><small>Room average</small><span>correct, across every question</span></div></div>
+          ${h.fastest ? fact(ICON_BOLT, 'Fastest finger', h.fastest.name, `${secs(h.fastest.ms)} on question ${h.fastest.index + 1}`) : ''}
+          ${h.toughest ? fact(ICON_PEAK, 'Toughest question', `Question ${h.toughest.index + 1}`, `${h.toughest.pct}% got it right`) : ''}
           ${h.perfect
-            ? fact('Full marks', `${num(h.perfect)} ${plural(h.perfect, 'guest', 'guests')}`, 'got every question right')
-            : fact('Best score', `${h.best} of ${S.total} correct`, 'nobody got full marks')}
+            ? fact(ICON_STAR, 'Full marks', `${num(h.perfect)} ${plural(h.perfect, 'guest', 'guests')}`, 'got every question right')
+            : fact(ICON_STAR, 'Best score', `${h.best} of ${S.total} correct`, 'nobody got full marks')}
         </div>
       </div>
     </div>`));
-    const grow = () => document.querySelectorAll('.col-bar i[data-h]').forEach(el => { el.style.height = el.dataset.h + '%'; });
+    const grow = () => {
+      const dial = document.getElementById('hl-dial');
+      const line = document.getElementById('hl-line');
+      document.querySelectorAll('.col-bar i[data-h]').forEach(el => { el.style.height = el.dataset.h + '%'; });
+      if (dial) {
+        dial.style.strokeDasharray = `${(avg / 100 * arc).toFixed(2)} ${arc.toFixed(2)}`;
+        dial.style.opacity = avg ? 1 : 0;
+      }
+      if (line) line.classList.add('on');
+    };
+    if (built) countUp('hl-avg', avg, '%');
     if (built && !reduced) setTimeout(grow, 80);
     else grow();
+    fitList(document.querySelector('.hl .facts'));
   }
 
   function showFinal(page, base) {
     const rows = S.leaderboard || [];
-    const spot = (i, cls) => (rows[i] ? `<div class="${cls} wait" data-spot="${i}"><b>${i + 1}</b><span>${esc(rows[i].name)}</span><em>${num(rows[i].points)} pts</em></div>` : '');
-    const rest = rows.slice(3, 10);
+    const top = rows.length ? Math.max(1, rows[0].points) : 1;
+    const spot = (i, cls) => (rows[i] ? `<div class="${cls} wait" data-spot="${i}">
+        <div class="who">${i ? '' : '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 17.5 2.5 7.5l5 4 4.5-7 4.5 7 5-4-1.5 10zM4 19h16v1.6H4z"/></svg>'}<span${String(rows[i].name).length > 15 ? ' class="long"' : ''}>${esc(rows[i].name)}</span><em><b data-pts="${rows[i].points}">0</b> pts</em></div>
+        <div class="plinth"><b>${i + 1}</b></div>
+      </div>` : '');
+    const rest = rows.slice(3, 9);
     const built = frame(['show-final', rows.map(r => r.name + r.points).join(','), S.prizes, base].join('|'), () => page(`<div class="final">
       <div class="kicker">Final results</div>
       <h1 id="final-title">${rows.length ? 'And the winners are...' : 'Thank you for playing!'}</h1>
       <div class="podium">${spot(1, 'p2')}${spot(0, 'p1')}${spot(2, 'p3')}</div>
-      ${rest.length ? `<ol class="rank rest wait" id="final-rest">${rest.map((r, i) => `<li class="${i + 3 < S.prizes ? 'prize' : ''}"><b>${i + 4}</b><span>${esc(r.name)}</span><em>${num(r.points)} pts</em></li>`).join('')}</ol>` : ''}
+      ${rest.length ? `<ol class="race wait" id="final-rest">${rest.map((r, i) => `<li class="${i + 3 < S.prizes ? 'prize' : ''}" style="--i:${i}"><b>${i + 4}</b><span>${esc(r.name)}</span><em>${num(r.points)} pts</em><div class="tr"><i style="width:${(r.points / top * 100).toFixed(1)}%"></i></div></li>`).join('')}</ol>` : ''}
     </div>`));
     if (built) revealPodium(Math.min(3, rows.length));
   }
@@ -580,7 +716,10 @@
     const order = [2, 1, 0].filter(i => i < count);
     const name = i => {
       const el = document.querySelector(`[data-spot="${i}"]`);
-      if (el) el.classList.remove('wait');
+      if (!el) return;
+      const pts = el.querySelector('[data-pts]');
+      el.classList.remove('wait');
+      if (pts) countUp(pts, Number(pts.dataset.pts));
     };
     const finish = () => {
       const rest = document.getElementById('final-rest');
@@ -615,6 +754,82 @@
     }
     document.body.appendChild(box);
     setTimeout(() => box.remove(), 8000);
+  }
+
+  // ---------- a preview of the charts with made-up answers (?view=screen&demo=1) ----------
+  // Nothing here is sent anywhere or saved: it only lets the host see the results show before the day.
+  const demo = { at: 0, timer: 0, auto: true, frames: [] };
+  function demoBuild(real) {
+    const people = ('Amina N.,Brian O.,Catherine A.,David K.,Esther M.,Francis W.,Grace N.,Henry S.,Irene B.,Joseph L.,Kevin T.,Lydia A.,Moses O.,Naomi K.,Oscar M.,' +
+      'Patricia N.,Ronald S.,Sarah A.,Timothy B.,Vivian K.,Allan M.,Brenda T.,Charles O.,Diana N.,Edgar S.,Flavia A.,Gerald K.,Hope M.,Isaac W.,Joan B.').split(',');
+    const qs = [
+      { text: 'Where did the couple first meet?', options: ['At university', "At a friend's wedding", 'At church', 'At work'], correct: 0, counts: [58, 27, 21, 12] },
+      { text: 'How many years are we celebrating today?', options: ['10 years', '15 years', '20 years', '25 years'], correct: 2, counts: [4, 11, 93, 9] },
+      { text: 'Which month was the wedding in?', options: ['April', 'August', 'October', 'December'], correct: 3, counts: [19, 31, 16, 49] },
+      { text: 'What is their favourite way to spend a Sunday?', options: ['A long family lunch', 'A drive out of town', 'Church, then a nap', 'Hosting friends'], correct: 0, counts: [44, 15, 38, 16] },
+      { text: 'Who said "I love you" first?', options: ['He did', 'She did', 'Both at the same time', 'Nobody remembers'], correct: 1, counts: [41, 47, 8, 15] }
+    ];
+    const sum = list => list.reduce((a, b) => a + b, 0);
+    const pct = q => Math.round(q.counts[q.correct] / sum(q.counts) * 100);
+    const worst = qs.reduce((low, q, i) => (pct(q) < pct(qs[low]) ? i : low), 0);
+    const common = {
+      ok: true, status: 'show', mode: 'open', online: !!real.online, theme: params.get('theme') || real.theme, chart: real.chart || 'auto',
+      title: real.title || 'The Quiz', event: real.event || { names: 'Our celebration' },
+      players: 132, playing: 118, finished: 109, answers: sum(qs.map(q => sum(q.counts))), total: qs.length, prizes: 3
+    };
+    const frames = [{ show: { kind: 'intro' } }];
+    qs.forEach((q, index) => {
+      const voters = q.counts.map((count, o) => {
+        const shown = Math.min(count, 9);
+        return { names: Array.from({ length: shown }, (x, k) => people[(o * 7 + k * 3 + index) % people.length]), more: count - shown };
+      });
+      const votes = { question: { id: 'demo-' + index, text: q.text, options: q.options }, index, counts: q.counts, answered: sum(q.counts), voters };
+      frames.push(Object.assign({ show: { kind: 'votes' } }, votes));
+      frames.push(Object.assign({ show: { kind: 'answer' }, correct: q.correct, correctCount: q.counts[q.correct],
+        winners: [0, 1, 2].map(k => ({ name: people[(index * 5 + k * 4) % people.length], ms: 1840 + k * 410 + index * 90 })) }, votes));
+    });
+    frames.push({ show: { kind: 'highlights' }, highlights: { perQuestion: qs.map(q => ({ pct: pct(q) })), fastest: { name: people[3], ms: 1620, index: 1 },
+      toughest: { index: worst, pct: pct(qs[worst]) }, perfect: 6, best: qs.length } });
+    frames.push({ show: { kind: 'final' }, leaderboard: people.slice(0, 9).map((name, i) => ({ name, points: 4860 - i * 310 - (i % 3) * 45 })) });
+    demo.frames = frames.map((f, step) => Object.assign({}, common, f, { show: Object.assign({ step, last: frames.length - 1, since: 0 }, f.show) }));
+  }
+
+  function demoShow(step) {
+    const count = demo.frames.length;
+    let pill = document.getElementById('demo-pill');
+    demo.at = (step % count + count) % count;
+    clearTimeout(demo.timer);
+    apply(Object.assign({}, demo.frames[demo.at], { now: Date.now() }));
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'demo-pill';
+      pill.className = 'demo-pill';
+      document.body.appendChild(pill);
+    }
+    pill.innerHTML = `<b>Preview with sample answers</b> &middot; step ${demo.at + 1} of ${count} &middot; arrow keys or a click to move &middot; ${demo.auto ? 'playing by itself (P to pause)' : 'paused (P to play)'}`;
+    if (demo.auto) {
+      const kind = demo.frames[demo.at].show.kind;
+      demo.timer = setTimeout(() => demoShow(demo.at + 1), kind === 'final' ? 16000 : kind === 'highlights' ? 10000 : kind === 'answer' ? 7000 : 6000);
+    }
+  }
+
+  function demoKey(event) {
+    const next = ['ArrowRight', 'PageDown', ' '].includes(event.key);
+    const back = ['ArrowLeft', 'PageUp'].includes(event.key);
+    if (event.key === 'p' || event.key === 'P') demo.auto = !demo.auto;
+    else if (!next && !back) return;
+    event.preventDefault();
+    demoShow(demo.at + (next ? 1 : back ? -1 : 0));
+  }
+
+  function demoStart() {
+    const go = real => {
+      demoBuild(real || {});
+      demoShow(0);
+    };
+    root.classList.add('demo');
+    document.addEventListener('click', () => { if (demo.frames.length) demoShow(demo.at + 1); });
+    post('/api/quiz/state', { role: 'screen', token: '' }).then(go, () => go({}));
   }
 
   // ---------- guest phone ----------
@@ -1004,6 +1219,7 @@
         <h1><span class="serif" id="h-names"></span>Quiz host</h1>
         <div class="h-tools">
           <a class="btn primary" href="./quiz.html?view=screen" target="quiz-screen">Open the quiz screen</a>
+          <a class="btn" href="./quiz.html?view=screen&demo=1" target="quiz-charts">Preview the result charts</a>
           <a class="btn" href="./quiz.html" target="quiz-guest">Try it as a guest</a>
           <a class="btn" href="./">Back to the wall</a>
         </div>
@@ -1053,6 +1269,7 @@
       ${open ? `<label class="set"><input type="checkbox" id="set-names"${set.names ? ' checked' : ''}>Show guests' names beside their answers on the big screen</label>` : ''}
       <label class="set"><input type="checkbox" id="set-reg"${set.registration ? ' checked' : ''}>Guests must sign in before sending notes</label>
       <label class="set">Colours<select class="inp" id="set-theme">${pick('blue', set.theme, 'Blue')}${pick('classic', set.theme, 'Classic (orange)')}</select></label>
+      ${open ? `<label class="set">Result charts<select class="inp" id="set-chart">${pick('auto', set.chart || 'auto', 'A different chart for each question')}${pick('bars', set.chart, 'Bars')}${pick('donut', set.chart, 'Donut')}${pick('pie', set.chart, 'Pie')}${pick('dots', set.chart, 'Dots')}</select></label>` : ''}
       <div class="linkbox"><input class="inp" id="guest-link" readonly aria-label="Home link for guests" value="${esc(url)}"><button type="button" class="btn" id="copy-link">Copy</button></div>
       <p class="hint">The guests' home link: one place for messages and the quiz. Use it for the arrival QR code. Guests sign in once, then send notes, add selfies and play.</p>`);
 
@@ -1172,6 +1389,7 @@
       };
       if (field('set-names')) settings.names = field('set-names').checked;
       if (field('set-mode')) settings.mode = field('set-mode').value;
+      if (field('set-chart')) settings.chart = field('set-chart').value;
       post('/api/quiz/host', { action: 'save', settings }).then(d => {
         actionError = '';
         apply(d);
@@ -1232,6 +1450,10 @@
       root.requestFullscreen().catch(() => {});
       return;
     }
+    if (DEMO) {
+      demoKey(event);
+      return;
+    }
     // Results show: the arrow keys (or a slide clicker) move it on, on the host computer.
     const typing = /^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY|A)$/.test((event.target && event.target.tagName) || '');
     if (S.status !== 'show' || typing || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -1259,5 +1481,6 @@
     }
   }, 100);
 
-  poll();
+  if (DEMO) demoStart();
+  else poll();
 })();
