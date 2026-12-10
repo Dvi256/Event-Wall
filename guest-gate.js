@@ -15,6 +15,17 @@
   // A link can be kept on one event with ?e=<event id>; the menu passes it along.
   var pinned = String(params.get('e') || params.get('wall') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 64);
 
+  // The plain address is the guests' front door: it opens their Home page, with Messages
+  // and Quiz. The big screen (?display=led), the message page (?guest=1), ?host=1 and the
+  // control room's own Wall settings panel keep the wall page. Online, wall-online.js does this.
+  var inRoom = false;
+  try { inRoom = !!(window.frameElement && window.frameElement.id === 'embed-frame'); } catch (err) {}
+  if (!window.WALL_ONLINE_ACTIVE && !onQuizPage && !wallGuest && !inRoom &&
+      !params.has('display') && !params.has('view') && !params.has('host')) {
+    window.location.replace(withWall('./quiz.html?view=home'));
+    return;
+  }
+
   // ---------- phone size ----------
   // Phones show the guest pages smaller than their natural size: the page is laid out
   // wider than the screen and the browser fits it in. This one number sets how small

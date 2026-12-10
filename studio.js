@@ -1164,7 +1164,7 @@
     var embedUrl = '';
     var embedView = '';
     function viewUrl(view) {
-      if (view === 'design:wall') return DIR + (S.online ? '?host=1' : '');
+      if (view === 'design:wall') return DIR + '?host=1';
       if (view === 'design:quiz') return DIR + 'quiz.html?view=host';
       if (view === 'ws:guest') return withPin(DIR + 'quiz.html?view=home');
       if (view === 'ws:led') return withPin(DIR + '?display=led');

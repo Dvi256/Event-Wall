@@ -45,6 +45,11 @@
   var onQuizPage = /\/quiz(\.html)?$/i.test(location.pathname);
   // The control room (studio.html) is a host page; its output window (?out) is a screen.
   var onStudio = /\/studio(\.html)?$/i.test(location.pathname);
+  // The wall page itself (not the quiz or the control room).
+  var onWall = !onQuizPage && !onStudio;
+  // The control room shows the wall page in its own frame (Wall settings); that frame keeps it.
+  var inRoom = false;
+  try { inRoom = !!(window.frameElement && window.frameElement.id === 'embed-frame'); } catch (e) {}
   var quizView = onQuizPage ? params.get('view') : '';
   var guestMode = onQuizPage ? (quizView !== 'host' && quizView !== 'screen')
     : (params.get('guest') === '1' || params.get('view') === 'guest');
@@ -345,7 +350,7 @@
         var d = await r.json().catch(function () { return {}; });
         if (r.ok && d.access_token && d.refresh_token) {
           storeSession(d, back.provider || 'other');
-          location.replace(pageUrl());
+          location.replace(pageUrl(onWall ? { host: '1' } : null));
           return;
         }
         problem = oauthProblem(d.error_code || d.error, d.msg || d.error_description || d.message, label);
@@ -983,7 +988,7 @@
           say(wrap, '');
           try {
             await signIn(email, pass);
-            location.replace(pageUrl());
+            location.replace(pageUrl(onWall ? { host: '1' } : null));
           } catch (e) {
             say(wrap, e.message || 'Sign-in failed');
             setBusy(wrap, false);
@@ -1069,8 +1074,13 @@
       // The quiz host page asks for the sign-in; the plain address takes guests to their home page.
       if (params.has('host') || onQuizPage || onStudio) showSignIn('');
       else location.replace(homeUrl());
+    } else if (onWall && !params.has('host') && !inRoom) {
+      // A signed-in host who opens the plain address gets the guests' Home page too. The
+      // event is run from the control room (studio.html); ?host=1 still opens this wall page.
+      location.replace(homeUrl());
     } else {
-      if (params.has('host')) history.replaceState(null, '', pageUrl());
+      // The wall page keeps ?host=1 in its address, so a refresh stays on it.
+      if (params.has('host') && !onWall) history.replaceState(null, '', pageUrl());
       showHostPill();
     }
   }
