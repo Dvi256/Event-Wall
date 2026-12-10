@@ -953,7 +953,7 @@
         wrap.id = 'wall-signin';
         wrap.innerHTML =
           '<form class="card" novalidate>' +
-          '<p class="kicker">Message Wall</p>' +
+          '<p class="kicker">Event Wall</p>' +
           '<h1>Host sign in</h1>' +
           '<p class="sub">Sign in to run the wall and the quiz: approve notes, change the look and open the screens.</p>' +
           '<label for="wall-email">Email</label>' +
@@ -1041,7 +1041,7 @@
       var wrap = document.createElement('div');
       wrap.id = 'wall-signin';
       wrap.innerHTML =
-        '<div class="card"><p class="kicker">Message Wall</p><h1>Not a host yet</h1>' +
+        '<div class="card"><p class="kicker">Event Wall</p><h1>Not a host yet</h1>' +
         '<p class="sub who"></p><p class="sub how"></p><code class="cmd"></code>' +
         '<button type="button" class="again">Check again</button>' +
         '<button type="button" class="plain out">Sign out</button></div>';

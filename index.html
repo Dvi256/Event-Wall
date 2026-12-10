@@ -2573,7 +2573,7 @@ class Component extends DCLogic {
     this.bootServerSync();
     this.syncTimer = setInterval(() => this.pullServerState(false), 1800);
     if (this.state.ledMode) {
-      document.title = 'LED Display - Wedding Message Wall';
+      document.title = 'LED Display - Event Wall';
       setTimeout(() => {
         if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
           document.documentElement.requestFullscreen().catch(() => {});
