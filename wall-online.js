@@ -22,10 +22,23 @@
   var BUCKET = 'wall-media';
   var STORAGE_REL = '/storage/v1/object/public/';
   var SESSION_KEY = 'wall_online_session_v1';
+  var OAUTH_KEY = 'wall_online_oauth_v1';
+  var PROVIDERS_KEY = 'wall_online_providers_v1';
+  // Other ways to sign in that Supabase can offer. A button shows only for one that is switched on there.
+  var PROVIDER_NAMES = { github: 'GitHub' };
+  var PROVIDER_ICONS = {
+    github: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>'
+  };
+  var OAUTH_MAX_MS = 15 * 60 * 1000;
   var GUEST_REFRESH_MS = 60000;
   var OFFLINE = 'No internet connection. Check your mobile data or Wi-Fi and try again.';
   var NOT_SET_UP = 'The wall database is not set up yet. Run supabase/setup.sql in the Supabase SQL editor.';
   var realFetch = window.fetch.bind(window);
+
+  // Coming back from "Sign in with GitHub", Supabase adds ?code=... (or ?error=...) to the
+  // address. It is taken out again here, before anything below reads the address, and the
+  // sign-in is finished at the end of this file.
+  var oauthBack = takeOAuthReturn();
 
   var params = new URLSearchParams(location.search);
   // The quiz page has its own views: guests by default, ?view=host and ?view=screen.
@@ -123,13 +136,18 @@
     }
   }
 
-  function storeSession(d) {
-    var prev = loadSession() || {};
+  // "via" is given at a new sign-in ('email' or 'github'); a refresh keeps what was stored.
+  // Only Supabase's own two tokens are kept, never a token for the GitHub account itself.
+  function storeSession(d, via) {
+    var prev = via ? {} : (loadSession() || {});
+    var about = (d.user && d.user.user_metadata) || {};
     var s = {
       access_token: d.access_token,
       refresh_token: d.refresh_token,
       expires_at: d.expires_at || (Math.floor(Date.now() / 1000) + (d.expires_in || 3600)),
-      email: (d.user && d.user.email) || prev.email || ''
+      email: (d.user && d.user.email) || prev.email || '',
+      via: via || prev.via || '',
+      name: via ? (via === 'email' ? '' : String(about.user_name || about.preferred_username || '').slice(0, 80)) : (prev.name || '')
     };
     try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
     return s;
@@ -187,7 +205,183 @@
     if (!r.ok || !d.access_token) {
       throw new Error(d.error_description || d.msg || d.message || 'Sign-in failed');
     }
-    storeSession(d);
+    storeSession(d, 'email');
+  }
+
+  // ---------- signing in with GitHub (through Supabase) ------------------------
+  // The usual safe way for a page that has no server of its own (PKCE): the page keeps a
+  // one-time secret in this browser and sends only its fingerprint along. Supabase then
+  // hands the sign-in over only to the page that still holds the secret.
+
+  function readOAuthStart() {
+    try {
+      var p = JSON.parse(localStorage.getItem(OAUTH_KEY) || 'null');
+      return p && typeof p.verifier === 'string' && typeof p.redirect === 'string' ? p : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function forgetOAuthStart() {
+    try { localStorage.removeItem(OAUTH_KEY); } catch (e) {}
+  }
+
+  function takeOAuthReturn() {
+    var p = readOAuthStart();
+    if (!p) return null;
+    if (!(Date.now() - p.at < OAUTH_MAX_MS)) {
+      forgetOAuthStart();
+      return null;
+    }
+    // Supabase sends people back to the page they started from; when it does not know that
+    // page's address it falls back to the site's front page, and that return counts too.
+    var here = location.origin + location.pathname;
+    if (here !== p.redirect && here !== p.redirect.replace(/[^/]*$/, '')) return null;
+    var q = new URLSearchParams(location.search);
+    var h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    var code = q.get('code') || '';
+    var error = q.get('error') || h.get('error') || '';
+    // Guest links carry a short ?code= of their own; the one from Supabase is long.
+    if (code.length < 16 && !error) return null;
+    forgetOAuthStart();
+    var back = location.pathname;
+    try {
+      var u = new URL(p.back, location.href);
+      if (u.origin === location.origin) back = u.pathname + u.search + u.hash;
+    } catch (e) {}
+    try {
+      history.replaceState(null, '', back);
+    } catch (e) {
+      try { history.replaceState(null, '', location.pathname); } catch (e2) {}
+    }
+    return {
+      provider: PROVIDER_NAMES[p.provider] ? p.provider : '',
+      verifier: p.verifier,
+      code: error ? '' : code,
+      error: q.get('error_code') || h.get('error_code') || error,
+      text: q.get('error_description') || h.get('error_description') || ''
+    };
+  }
+
+  // The tab that carries the sign-in: the whole tab, also when this page is shown inside
+  // the control room. Inside somebody else's page there is none, so no button is offered.
+  function signInWindow() {
+    try {
+      if (window.top.location.origin === location.origin) return window.top;
+    } catch (e) {}
+    return null;
+  }
+
+  function randomText(len) {
+    var chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    var bytes = new Uint8Array(len);
+    crypto.getRandomValues(bytes);
+    var out = '';
+    for (var i = 0; i < len; i++) out += chars.charAt(bytes[i] & 63);
+    return out;
+  }
+
+  async function startOAuth(provider) {
+    var win = signInWindow();
+    if (!win) throw new Error('Open this page in a tab of its own to sign in with ' + PROVIDER_NAMES[provider] + '.');
+    var verifier = randomText(64);
+    var challenge = verifier;
+    var method = 'plain';
+    if (window.crypto && crypto.subtle && window.TextEncoder) {
+      var hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+      var bin = '';
+      for (var i = 0; i < hash.length; i++) bin += String.fromCharCode(hash[i]);
+      challenge = btoa(bin).split('+').join('-').split('/').join('_').replace(/=+$/, '');
+      method = 's256';
+    }
+    var back = new URL(win.location.href);
+    back.searchParams.delete('signout');
+    var redirect = back.origin + back.pathname;
+    try {
+      localStorage.setItem(OAUTH_KEY, JSON.stringify({
+        provider: provider, verifier: verifier, redirect: redirect, back: back.toString(), at: Date.now()
+      }));
+    } catch (e) {
+      throw new Error('This browser does not let this page keep anything, so the sign-in cannot finish here.');
+    }
+    win.location.assign(BASE + '/auth/v1/authorize?provider=' + encodeURIComponent(provider) +
+      '&redirect_to=' + encodeURIComponent(redirect) +
+      '&code_challenge=' + challenge + '&code_challenge_method=' + method);
+  }
+
+  function oauthProblem(code, text, label) {
+    code = String(code || '');
+    text = String(text || '');
+    if (code === 'signup_disabled' || /signups? not allowed/i.test(text)) {
+      return 'That ' + label + ' account has no login on this wall yet, and new logins are switched off in Supabase.';
+    }
+    if (/^flow_state|bad_code_verifier/.test(code)) {
+      return 'The ' + label + ' sign-in took too long or was started twice. Please try again.';
+    }
+    if (/email/i.test(code + ' ' + text)) {
+      return label + ' did not pass on a confirmed email address. Confirm your email with ' + label + ' and try again.';
+    }
+    if (code === 'access_denied' || /denied|cancel/i.test(text)) return 'The ' + label + ' sign-in was cancelled.';
+    return 'The ' + label + ' sign-in did not finish' + (text ? ' (' + text.slice(0, 160) + ')' : '') + '. Please try again.';
+  }
+
+  async function finishOAuth(back) {
+    var label = PROVIDER_NAMES[back.provider] || 'account';
+    if (hostMode) showSignIn('Signing you in with ' + label + '...', true);
+    var problem;
+    if (!back.code) {
+      problem = oauthProblem(back.error, back.text, label);
+    } else {
+      try {
+        var r = await realFetch(BASE + '/auth/v1/token?grant_type=pkce', {
+          method: 'POST',
+          headers: { apikey: KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ auth_code: back.code, code_verifier: back.verifier })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (r.ok && d.access_token && d.refresh_token) {
+          storeSession(d, back.provider || 'other');
+          location.replace(pageUrl());
+          return;
+        }
+        problem = oauthProblem(d.error_code || d.error, d.msg || d.error_description || d.message, label);
+      } catch (e) {
+        problem = OFFLINE;
+      }
+    }
+    if (hostMode) showSignIn(problem);
+    else console.warn('[wall online]', problem);
+  }
+
+  // Which of those ways are switched on: remembered from the last visit, then asked again.
+  function knownProviders() {
+    try {
+      var c = JSON.parse(localStorage.getItem(PROVIDERS_KEY) || 'null');
+      if (!c || c.base !== BASE || !Array.isArray(c.list)) return [];
+      return c.list.filter(function (p) { return !!PROVIDER_NAMES[p]; });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  var providersAsked = null;
+  function askProviders() {
+    if (providersAsked) return providersAsked;
+    providersAsked = (async function () {
+      try {
+        var r = await realFetch(BASE + '/auth/v1/settings', { headers: { apikey: KEY }, cache: 'no-store' });
+        if (!r.ok) return knownProviders();
+        var d = await r.json();
+        var list = Object.keys(PROVIDER_NAMES).filter(function (p) {
+          return !!(d && d.external && d.external[p] === true);
+        });
+        try { localStorage.setItem(PROVIDERS_KEY, JSON.stringify({ base: BASE, list: list })); } catch (e) {}
+        return list;
+      } catch (e) {
+        return knownProviders();
+      }
+    })();
+    return providersAsked;
   }
 
   async function signOut() {
@@ -398,7 +592,8 @@
     store.canUndo = !!d.canUndo;
     store.isHost = !!d.isHost;
     store.lastSync = Date.now();
-    if (hostMode && asHost && !d.isHost) notAHost();
+    // (A sign-in that ended during the request has already put the sign-in form up.)
+    if (hostMode && asHost && !d.isHost && loadSession()) notAHost();
   }
 
   // Every change to the local copy runs one at a time, in order.
@@ -678,6 +873,18 @@
     '#wall-signin .err{min-height:20px;margin:12px 0 0;font-size:14px;color:#ff9b94;line-height:1.4}',
     '#wall-signin .alt{display:block;margin-top:16px;font-size:13px;color:#b9aaa0;text-align:center}',
     '#wall-signin .alt a{color:#e9b48a}',
+    '#wall-signin .ways .or{display:flex;align-items:center;gap:12px;margin:18px 0 0;font-size:11px;letter-spacing:.2em;',
+    'text-transform:uppercase;color:#8d7f78}',
+    '#wall-signin .ways .or:before,#wall-signin .ways .or:after{content:"";flex:1;height:1px;background:#3a2b33}',
+    '#wall-signin button.way{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;',
+    'color:#1b1620;background:#f4ece4;letter-spacing:.02em}',
+    '#wall-signin button.way svg{width:20px;height:20px;flex:none}',
+    '#wall-signin button.plain{margin-top:10px;color:#f4ece4;background:none;border:1px solid #4a3a42}',
+    '#wall-signin .err.calm{color:#d9c9bd}',
+    '#wall-signin .busy input{opacity:.6}',
+    '#wall-signin p.sub.how{margin-bottom:10px}',
+    '#wall-signin code.cmd{display:block;padding:10px 12px;border-radius:10px;border:1px solid #3a2b33;background:#0f0c11;',
+    'color:#f4ece4;font:13px/1.5 ui-monospace,Consolas,monospace;word-break:break-all;user-select:all}',
     '#wall-host-pill{position:fixed;left:12px;bottom:12px;z-index:2147482000;font:12px Jost,system-ui,sans-serif;',
     'color:#f4ece4;background:rgba(20,14,20,.82);border:1px solid #3a2b33;border-radius:999px;padding:6px 12px;',
     'opacity:.55;transition:opacity .2s}',
@@ -693,7 +900,47 @@
     document.head.appendChild(st);
   }
 
-  function showSignIn(message) {
+  function say(wrap, text, calm) {
+    var err = wrap.querySelector('.err');
+    err.textContent = text;
+    err.classList.toggle('calm', !!calm);
+  }
+
+  function setBusy(wrap, on) {
+    wrap.classList.toggle('busy', on);
+    Array.prototype.forEach.call(wrap.querySelectorAll('input, button'), function (el) { el.disabled = on; });
+  }
+
+  // One button for each other way to sign in that is switched on in Supabase.
+  function paintWays(wrap, list) {
+    var box = wrap.querySelector('.ways');
+    if (!box) return;
+    if (!signInWindow()) list = [];
+    var want = list.join(',');
+    if (box.getAttribute('data-list') === want) return;
+    box.setAttribute('data-list', want);
+    Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.remove(); });
+    list.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'way';
+      b.innerHTML = (PROVIDER_ICONS[p] || '') + '<span></span>';
+      b.querySelector('span').textContent = 'Sign in with ' + PROVIDER_NAMES[p];
+      b.disabled = wrap.classList.contains('busy');
+      b.addEventListener('click', function () {
+        setBusy(wrap, true);
+        say(wrap, 'Opening ' + PROVIDER_NAMES[p] + '...', true);
+        startOAuth(p).catch(function (e) {
+          setBusy(wrap, false);
+          say(wrap, (e && e.message) || 'Sign-in failed');
+        });
+      });
+      box.appendChild(b);
+    });
+    box.hidden = !list.length;
+  }
+
+  function showSignIn(message, busy) {
     whenReady(function () {
       addCss();
       var wrap = document.getElementById('wall-signin');
@@ -710,6 +957,7 @@
           '<label for="wall-pass">Password</label>' +
           '<input id="wall-pass" type="password" autocomplete="current-password" required>' +
           '<button type="submit">Sign in</button>' +
+          '<div class="ways" hidden><p class="or">or</p></div>' +
           '<p class="err" role="alert"></p>' +
           '<span class="alt">Not the host? <a class="guest-link">Go to the guest page</a></span>' +
           '</form>';
@@ -718,30 +966,39 @@
         var form = wrap.querySelector('form');
         form.addEventListener('submit', async function (ev) {
           ev.preventDefault();
-          var btn = form.querySelector('button');
-          var err = form.querySelector('.err');
+          if (wrap.classList.contains('busy')) return;
+          var btn = form.querySelector('button[type="submit"]');
           var email = form.querySelector('#wall-email').value.trim();
           var pass = form.querySelector('#wall-pass').value;
           if (!email || !pass) {
-            err.textContent = 'Enter the host email and password.';
+            say(wrap, 'Enter the host email and password.');
             return;
           }
-          btn.disabled = true;
+          setBusy(wrap, true);
           btn.textContent = 'Signing in...';
-          err.textContent = '';
+          say(wrap, '');
           try {
             await signIn(email, pass);
             location.replace(pageUrl());
           } catch (e) {
-            err.textContent = e.message || 'Sign-in failed';
-            btn.disabled = false;
+            say(wrap, e.message || 'Sign-in failed');
+            setBusy(wrap, false);
             btn.textContent = 'Sign in';
           }
         });
+        // Back from GitHub with the browser's Back button: the form must work again.
+        window.addEventListener('pageshow', function (ev) {
+          if (!ev.persisted) return;
+          setBusy(wrap, false);
+          say(wrap, '');
+        });
+        paintWays(wrap, knownProviders());
+        askProviders().then(function (list) { paintWays(wrap, list); });
       }
-      wrap.querySelector('.err').textContent = message || '';
+      setBusy(wrap, !!busy);
+      say(wrap, message || '', !!busy);
       var first = wrap.querySelector('#wall-email');
-      if (first && !first.value) first.focus();
+      if (first && !first.value && !busy) first.focus();
     });
   }
 
@@ -752,7 +1009,7 @@
       var s = loadSession() || {};
       var pill = document.createElement('div');
       pill.id = 'wall-host-pill';
-      pill.appendChild(document.createTextNode('Host' + (s.email ? ': ' + s.email : '')));
+      pill.appendChild(document.createTextNode('Host' + (s.email || s.name ? ': ' + (s.email || s.name) : '')));
       var a = document.createElement('a');
       a.textContent = 'Sign out';
       a.addEventListener('click', function () { signOut(); });
@@ -775,22 +1032,32 @@
     whenReady(function () {
       addCss();
       var s = loadSession() || {};
+      var old = document.getElementById('wall-signin');
+      if (old) old.remove();
       var wrap = document.createElement('div');
       wrap.id = 'wall-signin';
       wrap.innerHTML =
-        '<div class="card"><p class="kicker">Message Wall</p><h1>Not a host account</h1>' +
-        '<p class="sub"></p><button type="button">Sign out</button></div>';
-      wrap.querySelector('.sub').textContent = (s.email || 'This account') +
-        ' is signed in but is not a wall host yet. In Supabase, run: select public.wall_add_host(\'' +
-        (s.email || 'you@example.com') + '\');';
-      wrap.querySelector('button').addEventListener('click', function () { signOut(); });
+        '<div class="card"><p class="kicker">Message Wall</p><h1>Not a host yet</h1>' +
+        '<p class="sub who"></p><p class="sub how"></p><code class="cmd"></code>' +
+        '<button type="button" class="again">Check again</button>' +
+        '<button type="button" class="plain out">Sign out</button></div>';
+      var account = s.name && PROVIDER_NAMES[s.via]
+        ? 'The ' + PROVIDER_NAMES[s.via] + ' account ' + s.name
+        : (s.email || 'This account');
+      wrap.querySelector('.who').textContent = account + ' is signed in, but it is not a host of this wall yet.';
+      wrap.querySelector('.how').textContent = 'The owner of the wall makes it one in Supabase, in the SQL Editor, with:';
+      wrap.querySelector('.cmd').textContent = 'select public.wall_add_host(\'' + (s.email || 'you@example.com') + '\');';
+      wrap.querySelector('.again').addEventListener('click', function () { location.reload(); });
+      wrap.querySelector('.out').addEventListener('click', function () { signOut(); });
       document.body.appendChild(wrap);
     });
   }
 
   // ---------- where to go on load -------------------------------------------------
 
-  if (hostMode) {
+  if (oauthBack) {
+    finishOAuth(oauthBack);
+  } else if (hostMode) {
     if (params.has('signout')) {
       clearSession();
       location.replace(pageUrl({ host: '1' }));
