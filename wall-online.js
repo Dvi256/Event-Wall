@@ -411,7 +411,9 @@
     clearSession();
     if (s) {
       try {
-        await realFetch(BASE + '/auth/v1/logout', {
+        // scope=local ends only this device's sign-in. Without it Supabase signs the account out on
+        // every device, so pressing Sign out on a phone would drop the control room within the hour.
+        await realFetch(BASE + '/auth/v1/logout?scope=local', {
           method: 'POST',
           headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token }
         });
