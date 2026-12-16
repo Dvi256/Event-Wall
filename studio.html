@@ -75,7 +75,7 @@
   .room.no-rail .rail { display: none; }
   .room.no-rail .host { grid-column: 1 / -1; }
 
-  /* the second bar: modes, the event, what is on air, the three big keys */
+  /* the second bar: modes, the event, what is on air, and the main actions */
   .host { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   .sgbar { flex: none; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 6px; background: var(--bar) #151515; border-bottom: 1px solid #020304;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), inset 0 -1px 0 rgba(0, 0, 0, .3); position: relative; z-index: 20; white-space: nowrap; overflow: hidden; }
@@ -104,6 +104,10 @@
   .tb.guest { --c: #8b5cf6; --c2: #b79af9; --c3: rgba(139, 92, 246, .55); }
   .tb.output { --c: #e5484d; --c2: #ef8e91; --c3: rgba(229, 72, 77, .55); }
   .tb.export { --c: #0a84ff; --c2: #67b3ff; --c3: rgba(10, 132, 255, .3); }
+  .tb.scan { --c:#edc685; --c2:#ffdf9f; --c3:#d8a25040; cursor:pointer }
+  .tb.scan i { width:6px; height:6px; border-radius:50%; background:#654e32 }
+  .tb.scan.enabled i { background:#11e572; box-shadow:0 0 0 1px #244a2d,0 0 5px #f4ffe8 }
+  .tb.scan .scan-title { display:inline; white-space:nowrap }
   .sync { flex: none; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: #424344; }
   .sync.on { background: var(--red); box-shadow: 0 0 6px var(--red); }
   .conn { flex: none; height: 22px; padding: 0 6px; display: flex; align-items: center; gap: 6px; font: 400 11px/14.85px var(--ui); color: var(--mut); }
@@ -527,6 +531,9 @@
 <body>
 <div id="app"></div>
 <script src="./brand.js"></script>
+<script src="./scan-code.js"></script>
+<script src="./scan-board.js"></script>
+<script src="./scan-settings.js"></script>
 <script src="./wall-config.js"></script>
 <script src="./wall-online.js"></script>
 <script src="./studio.js"></script>

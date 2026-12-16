@@ -728,6 +728,53 @@
     });
   }
 
+  // A studio change only carries scan settings. Passing it through saveState
+  // would interpret the missing messages as a request to remove every note.
+  var SCAN_FIELDS = new Set([
+    'showQr', 'qrItems', 'qrSourceCode', 'qrRhythm', 'qrBoardScale', 'qrBoardX', 'qrBoardY',
+    'qrStyle', 'qrTitle', 'qrSubtitle', 'qrShowSeconds', 'qrRestSeconds', 'qrStartedAt',
+    'lowerThirdPhoto', 'lowerThirdPhotoEnabled', 'waNumber', 'tgHandle'
+  ]);
+
+  function saveScanBoard(body) {
+    return queued(async function () {
+      requireHost();
+      var patch = body.patch;
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch) || !Object.keys(patch).length ||
+          Object.keys(patch).some(function (k) { return !SCAN_FIELDS.has(k); })) {
+        throw apiError(400, 'Invalid scan board settings');
+      }
+      if (patch.qrItems !== undefined && (!patch.qrItems || typeof patch.qrItems !== 'object' ||
+          Array.isArray(patch.qrItems) || Object.keys(patch.qrItems).some(function (k) {
+            return ['guest', 'whatsapp', 'telegram'].indexOf(k) < 0 || typeof patch.qrItems[k] !== 'boolean';
+          }))) throw apiError(400, 'Invalid scan board channels');
+
+      function checkWall() {
+        if (!store.isHost) throw apiError(403, 'Sign in as the wall host to change the wall');
+        if (body.projectId !== store.wallId) throw apiError(409, 'The event changed. Reopen the scan board settings.');
+      }
+      await doSync(true);
+      checkWall();
+      var changes = await cfgToServer(patch, store.wallId);
+      if (typeof patch.lowerThirdPhoto === 'string' && patch.lowerThirdPhoto.indexOf('data:') === 0) {
+        // A photo upload can take time. Recheck the active event and fetch any
+        // design changes made while it was uploading before merging the patch.
+        await doSync(true);
+        checkWall();
+      }
+      var prev = store.cfg || {};
+      if (changes.qrItems) changes.qrItems = Object.assign({}, prev.qrItems, changes.qrItems);
+      var next = Object.assign({}, prev, changes);
+      if (canon(next) !== canon(prev)) {
+        await rpc('wall_host_apply', {
+          p_wall: store.wallId, p_cfg: next, p_cfg_changed: true, p_upserts: [], p_deletes: []
+        }, true);
+        await doSync(true);
+      }
+      return deliver();
+    });
+  }
+
   function guestMessage(body) {
     return queued(async function () {
       var msg = body && body.message;
@@ -821,7 +868,7 @@
 
   // ---------- answer the pages' /api requests --------------------------------
 
-  var API_RE = /\/api\/(state|guest-message|message-action|projects|project|info|guest-access|guest-register|quiz\/(?:state|play|answer|host))$/;
+  var API_RE = /\/api\/(state|scan-board|guest-message|message-action|projects|project|info|guest-access|guest-register|quiz\/(?:state|play|answer|host))$/;
 
   async function handle(route, method, rawBody) {
     try {
@@ -836,6 +883,7 @@
         return respond(200, await getState());
       }
       if (method === 'POST' && route === 'state') return respond(200, await saveState(body));
+      if (method === 'POST' && route === 'scan-board') return respond(200, await saveScanBoard(body));
       if (method === 'POST' && route === 'guest-message') return respond(200, await guestMessage(body));
       if (method === 'POST' && route === 'message-action') return respond(200, await messageAction(body));
       if (method === 'POST' && route === 'project') return respond(200, await projectAction(body));

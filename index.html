@@ -8,6 +8,8 @@
 // Shown inside the control room, the settings take the control room's look.
 try { if (window.frameElement && window.frameElement.id === 'embed-frame') document.documentElement.classList.add('in-studio'); } catch (err) {}
 </script>
+<script src="./scan-code.js"></script>
+<script src="./scan-board.js"></script>
 <script src="./wall-config.js"></script>
 <script src="./wall-online.js"></script>
 <script src="./guest-gate.js"></script>
@@ -36,15 +38,9 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     @keyframes kenb { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.09) translate(-9px, -7px); } }
     @keyframes inkReveal { from { clip-path: inset(0 0 100% 0); opacity: .4; } to { clip-path: inset(0 0 -10% 0); opacity: 1; } }
     @keyframes badgePop { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.92); } 35% { opacity: 1; } 100% { opacity: 1; transform: translate(-50%, 0) scale(1); } }
-    @keyframes qrFloat { 0%, 100% { transform: rotate(-2deg) translateY(0); } 50% { transform: rotate(-1deg) translateY(-6px); } }
-    @keyframes qrSheen { 0%, 68% { transform: translateX(-160%) rotate(18deg); opacity: 0; } 76% { opacity: .75; } 100% { transform: translateX(180%) rotate(18deg); opacity: 0; } }
-    @keyframes qrGlow { 0%, 100% { opacity: .26; transform: scale(.96); } 50% { opacity: .55; transform: scale(1.05); } }
-    @keyframes qrPing { 0%, 100% { transform: scale(.82); opacity: .28; } 50% { transform: scale(1.16); opacity: .62; } }
-    @keyframes qrLowerThirdIn { from { opacity: 0; transform: translateY(34px) scale(.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
-    @keyframes qrLowerThirdCycle { 0%, 62% { opacity: 1; transform: translateY(0) scale(1); } 72%, 88% { opacity: 0; transform: translateY(34px) scale(.95); } 96%, 100% { opacity: 1; transform: translateY(0) scale(1); } }
-    @keyframes qrLineRun { from { transform: translateX(-36px); opacity: .2; } to { transform: translateX(36px); opacity: .85; } }
-    @keyframes qrAuraSweep { 0%, 100% { opacity: .28; transform: scale(.96); } 50% { opacity: .58; transform: scale(1.04); } }
-    @keyframes qrScanBeam { 0%, 100% { transform: translateY(-18px); opacity: 0; } 18%, 68% { opacity: .8; } 82% { transform: translateY(248px); opacity: 0; } }
+    @keyframes invitationIn { from { opacity:0 } to { opacity:1 } }
+    .scan-invitation { position:absolute; inset:0; z-index:7; animation:invitationIn .32s ease-out }
+    @media(prefers-reduced-motion:reduce){.scan-invitation { animation:none }}
     @keyframes qrCornerPulse { 0%, 100% { opacity: .36; transform: scale(.94); } 50% { opacity: .9; transform: scale(1); } }
     @keyframes n8nSignalFlow { from { transform: translateX(-32px); opacity: .18; } to { transform: translateX(32px); opacity: .92; } }
     @keyframes n8nNodePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,63,13,.12); } 50% { box-shadow: 0 0 0 8px rgba(255,63,13,.08); } }
@@ -929,6 +925,101 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       .n8n-photo-crop-stage { height: 270px; }
     }
 
+    /* Guest photo dialogs cover the app menu, but leave room for the phone controls. */
+    .n8n-photo-prompt, .n8n-selfie-camera { padding: 18px; }
+    .n8n-photo-prompt-card { overflow: hidden; }
+    html.wg-guest :is(.n8n-photo-prompt, .n8n-photo-editor-backdrop, .n8n-selfie-camera) {
+      padding-top: calc(10px + var(--wg-safe-top, 0px));
+      padding-bottom: calc(10px + var(--wg-safe-bottom, 0px));
+    }
+    html.wg-guest :is(.n8n-photo-prompt-card, .n8n-photo-editor, .n8n-selfie-camera > div) {
+      box-sizing: border-box;
+      min-width: 0;
+      margin-left: var(--wg-safe-left, 0px);
+      margin-right: var(--wg-safe-right, 0px);
+      max-width: calc(100% - var(--wg-safe-left, 0px) - var(--wg-safe-right, 0px));
+      min-height: 0;
+      max-height: 100%;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    html.wg-guest .n8n-selfie-camera > div > div { flex: none; }
+    html.wg-guest .n8n-selfie-camera > div > div:last-child { flex-wrap: wrap; }
+    html.wg-guest .n8n-selfie-preview {
+      align-self: center;
+      max-width: clamp(160px, calc(100dvh - var(--wg-safe-top, 0px) - var(--wg-safe-bottom, 0px) - 200px), 100%);
+    }
+    /* In landscape the preview and buttons share a row. Keep the controls
+       reachable as the usable space changes with browser and system bars. */
+    html.wg-guest .n8n-selfie-camera { container: guest-camera / size; }
+    @container guest-camera (min-width: 500px) and (max-height: 490px) {
+      html.wg-guest .n8n-selfie-camera > div {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(205px, 1fr);
+        grid-template-rows: auto 1fr;
+        gap: 10px !important;
+        padding: 12px !important;
+      }
+      html.wg-guest .n8n-selfie-preview {
+        grid-row: 1 / 3;
+        max-width: min(100%, calc(100cqh - 26px));
+        justify-self: center;
+      }
+      .n8n-selfie-camera > div > div:last-child { align-content: center; }
+      .n8n-selfie-camera > div > div:last-child button { width: 100%; padding: 12px 6px !important; }
+    }
+    html.wg-guest .n8n-photo-prompt { container: guest-prompt / size; }
+    @container guest-prompt (max-height: 410px) {
+      .n8n-photo-prompt-card > div:last-child { padding: 12px !important; gap: 8px !important; }
+      .n8n-photo-prompt-card > div:last-child > div:first-child span,
+      .n8n-photo-prompt-card > div:last-child > span { display: none; }
+      .n8n-photo-prompt-card > div:last-child > div:first-child strong { font-size: 20px !important; }
+      .n8n-photo-prompt-card > div:last-child > div:nth-child(2) button { min-height: 68px !important; padding: 8px 12px !important; }
+    }
+    html.wg-guest .n8n-photo-editor-backdrop { container: guest-photo / size; }
+    @media (max-width: 640px) {
+      html.wg-guest .n8n-photo-editor > div:last-child {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: 12px !important;
+      }
+      html.wg-guest .n8n-photo-editor > div:last-child > div { display: none; }
+      html.wg-guest .n8n-photo-editor > div:last-child button { padding-inline: 4px !important; min-height: 50px; }
+    }
+    /* Only the three crops scroll. The send row stays above the system bar. */
+    @container guest-photo (max-height: 485px) {
+      .n8n-photo-editor > div:nth-child(2) { align-items: center !important; padding: 4px 12px !important; }
+      .n8n-photo-editor > div:nth-child(2) span { display: none; }
+      .n8n-photo-editor > div:nth-child(2) strong { font-size: 19px !important; }
+      .n8n-photo-editor .wed-scroll { padding: 6px 10px !important; }
+      html.wg-guest .n8n-photo-editor > div:last-child { padding: 7px 10px !important; }
+      .n8n-photo-crop-card { gap: 4px; padding: 6px; }
+      .n8n-photo-crop-grid { gap: 8px; }
+      .n8n-photo-crop-stage { height: clamp(100px, calc(100cqh - 212px), 260px); container-type: size; }
+      .n8n-photo-crop-stage > div { max-width: 98cqh; }
+      .n8n-photo-crop-card:first-child .n8n-photo-crop-stage > div { max-width: 60cqh; }
+      .n8n-photo-crop-card:nth-child(2) .n8n-photo-crop-stage > div { max-width: calc(95cqh - 20px); }
+    }
+    @container guest-photo (min-width: 700px) and (max-height: 485px) {
+      .n8n-photo-crop-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    }
+    @container guest-photo (max-height: 215px) {
+      .n8n-photo-editor { display: block; }
+    }
+    .n8n-wall-toast { bottom: 30px; }
+    html.wg-guest .n8n-wall-toast {
+      bottom: calc(12px + var(--wg-nav-height, var(--wg-safe-bottom, 0px)) + var(--wg-strip, 0px));
+      width: max-content;
+      box-sizing: border-box;
+      max-width: calc(100% - 24px);
+      text-align: center;
+    }
+    html.wg-guest .n8n-photo-editor-backdrop ~ .n8n-wall-toast {
+      top: calc(16px + var(--wg-safe-top, 0px));
+      bottom: auto;
+      max-width: calc(100% - 136px);
+    }
+
     /* ===== Inside the control room the settings take the control room's look ===== */
     html.in-studio [data-screen-label="Wall settings"] > div:first-child { background: transparent !important; backdrop-filter: none !important; pointer-events: none !important; }
     html.in-studio.in-studio .n8n-settings {
@@ -1174,73 +1265,9 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       </sc-if>
     </div>
 
-    <!-- QR center scan board -->
+    <!-- The invitation fills the stage and leaves the message layout intact. -->
     <sc-if value="{{ showWallQr }}" hint-placeholder-val="">
-      <div style="position:absolute;left:{{ wallQrBoardX }}%;top:{{ wallQrBoardY }}%;z-index:7;width:{{ wallQrCardW }}px;height:{{ wallQrCardH }}px;transform:translate(-50%,-50%) scale({{ wallQrBoardScale }});transform-origin:center center">
-        <div style="position:relative;width:100%;height:100%;box-sizing:border-box;display:flex;align-items:center;gap:36px;padding:52px 48px 42px;background:linear-gradient(120deg,rgba(25,18,38,.98),rgba(14,9,24,.98) 60%,rgba(20,11,31,.98)) padding-box,linear-gradient(30deg,#fd8925 0%,#ff0c00 68%,rgba(255,255,255,.44) 100%) border-box;border:2px solid transparent;border-radius:16px;box-shadow:0 42px 100px rgba(5,2,10,.72),0 0 58px rgba(255,45,0,.14),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;backdrop-filter:blur(10px);animation:{{ wallQrAnimation }}">
-          <div style="position:absolute;inset:9px;border:1px solid rgba(209,206,206,.13);border-radius:10px;pointer-events:none"></div>
-          <div style="position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.035),transparent 32%,rgba(255,45,0,.035) 73%,transparent),radial-gradient(ellipse at 92% 18%,rgba(255,45,0,.16),transparent 34%);pointer-events:none"></div>
-          <div style="position:absolute;top:0;bottom:0;right:{{ wallQrInfoW }}px;width:92px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);transform:skewX(-12deg);animation:qrSheen 8s ease-in-out infinite;pointer-events:none"></div>
-
-          <div style="position:absolute;left:48px;top:28px;display:flex;align-items:center;height:14px;pointer-events:none">
-            <span style="width:10px;height:10px;border-radius:50%;background:#fd8925;box-shadow:0 0 14px rgba(253,137,37,.55);animation:n8nNodePulse 2.8s ease-in-out infinite"></span>
-            <span style="width:56px;height:1px;background:linear-gradient(90deg,#fd8925,#ff0c00)"></span>
-            <span style="width:10px;height:10px;border-radius:50%;background:#ff3f0d;box-shadow:0 0 14px rgba(255,63,13,.5);animation:n8nNodePulse 2.8s ease-in-out .4s infinite"></span>
-            <span style="width:56px;height:1px;background:linear-gradient(90deg,#ff0c00,rgba(209,206,206,.28))"></span>
-            <span style="width:10px;height:10px;border-radius:50%;background:#1b1529;border:2px solid rgba(209,206,206,.54);box-sizing:border-box"></span>
-          </div>
-          <div style="position:absolute;left:48px;right:48px;bottom:25px;height:1px;background:linear-gradient(90deg,#fd8925,#ff0c00 16%,rgba(209,206,206,.18) 34%,rgba(209,206,206,.05));animation:n8nSignalFlow 3.2s ease-in-out infinite alternate;pointer-events:none"></div>
-
-          <div style="position:relative;width:{{ wallQrInfoW }}px;flex:none;display:flex;flex-direction:column;gap:14px;min-width:0">
-            <div style="display:flex;align-items:center;gap:12px">
-              <div style="position:relative;width:76px;height:76px;flex:none;border-radius:8px;overflow:hidden;background:linear-gradient(145deg,#2a2238,#171020);border:1px solid rgba(209,206,206,.2);box-shadow:0 14px 30px rgba(5,2,10,.42),inset 0 1px 0 rgba(255,255,255,.08)">
-                <sc-if value="{{ showLowerThirdPhoto }}" hint-placeholder-val="">
-                  <div style="position:absolute;inset:0;background-image:url('{{ lowerThirdPhoto }}');background-size:cover;background-position:center"></div>
-                </sc-if>
-                <sc-if value="{{ showLowerThirdLogo }}" hint-placeholder-val="">
-                  <div style="position:absolute;inset:8px;background-image:url('{{ brandLogo }}');background-size:contain;background-repeat:no-repeat;background-position:center"></div>
-                </sc-if>
-                <sc-if value="{{ showLowerThirdInitials }}" hint-placeholder-val="{{ true }}">
-                  <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Jost',sans-serif;font-size:25px;font-weight:500;color:#d1cece">{{ monogramShort }}</div>
-                </sc-if>
-                <span style="position:absolute;right:7px;bottom:7px;width:9px;height:9px;border-radius:50%;background:#ff3f0d;box-shadow:0 0 12px rgba(255,63,13,.7)"></span>
-              </div>
-              <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
-                <div style="font-family:'Jost',sans-serif;font-size:16px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#d1cece;white-space:nowrap">Live guest book</div>
-                <div style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#8f8998;white-space:nowrap">Digital messages</div>
-              </div>
-            </div>
-            <div style="font-family:'Jost',sans-serif;font-weight:400;font-size:{{ wallQrHeroSize }}px;letter-spacing:0;text-transform:none;line-height:1;color:#f5f3f7;white-space:nowrap">{{ wallQrHero }}</div>
-            <div style="font-family:'Jost',sans-serif;font-style:normal;font-weight:400;font-size:31px;line-height:1.15;color:#d1cece;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ wallQrTitle }}</div>
-            <div style="font-size:19px;line-height:1.35;color:#9f99a7;max-width:560px">{{ wallQrDescription }}</div>
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <span style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#d1cece;background:rgba(182,181,185,.12);border:1px solid rgba(209,206,206,.16);padding:8px 12px;border-radius:8px;white-space:nowrap">No app install</span>
-              <span style="width:8px;height:8px;border-radius:50%;background:#ff3f0d;box-shadow:0 0 12px rgba(255,63,13,.72)"></span>
-              <span style="font-size:13px;color:#8f8998;white-space:nowrap">Open camera and scan</span>
-            </div>
-          </div>
-
-          <div style="position:relative;margin-left:auto;display:flex;align-items:flex-start;gap:{{ wallQrGap }}px;flex:none">
-            <sc-for list="{{ wallQrItems }}" as="q" hint-placeholder-count="1">
-              <div style="position:relative;width:{{ q.tileW }}px;display:flex;flex-direction:column;align-items:center;gap:9px">
-                <div style="position:absolute;top:12px;width:{{ q.glowSize }}px;height:{{ q.glowSize }}px;border-radius:24px;background:linear-gradient(30deg,rgba(253,137,37,.28),rgba(255,12,0,.32));filter:blur(28px);opacity:.9"></div>
-                <div style="position:relative;padding:{{ q.pad }}px;border-radius:12px;background:linear-gradient(#f7f6f8,#f7f6f8) padding-box,linear-gradient(30deg,#fd8925,#ff0c00) border-box;border:4px solid transparent;box-shadow:0 22px 48px rgba(5,2,10,.48),0 0 36px rgba(255,45,0,.18);overflow:hidden">
-                  <div style="position:absolute;left:12px;right:12px;top:12px;height:3px;background:linear-gradient(90deg,transparent,#fd8925,#ff0c00,transparent);animation:qrScanBeam 3s ease-in-out infinite;z-index:2;pointer-events:none"></div>
-                  <span style="position:absolute;left:8px;top:8px;width:28px;height:28px;border-left:4px solid #fd8925;border-top:4px solid #fd8925;border-radius:5px 0 0 0;animation:qrCornerPulse 2.4s ease-in-out infinite"></span>
-                  <span style="position:absolute;right:8px;top:8px;width:28px;height:28px;border-right:4px solid #ff0c00;border-top:4px solid #ff0c00;border-radius:0 5px 0 0;animation:qrCornerPulse 2.4s ease-in-out .2s infinite"></span>
-                  <span style="position:absolute;left:8px;bottom:8px;width:28px;height:28px;border-left:4px solid #fd8925;border-bottom:4px solid #fd8925;border-radius:0 0 0 5px;animation:qrCornerPulse 2.4s ease-in-out .4s infinite"></span>
-                  <span style="position:absolute;right:8px;bottom:8px;width:28px;height:28px;border-right:4px solid #ff0c00;border-bottom:4px solid #ff0c00;border-radius:0 0 5px 0;animation:qrCornerPulse 2.4s ease-in-out .6s infinite"></span>
-                  <a href="{{ q.href }}" target="_blank" style="position:relative;display:block;width:{{ q.codeSize }}px;height:{{ q.codeSize }}px;border-radius:6px;background-image:url('{{ q.img }}');background-size:contain;background-position:center;background-repeat:no-repeat;background-color:#fff;box-shadow:0 0 0 1px rgba(14,9,24,.12);z-index:1"></a>
-                </div>
-                <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:38px">
-                  <div style="font-family:'Jost',sans-serif;font-size:14px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:#f5f3f7;white-space:nowrap">{{ q.label }}</div>
-                  <div style="font-family:'Jost',sans-serif;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8f8998;white-space:nowrap">{{ q.prompt }}</div>
-                </div>
-              </div>
-            </sc-for>
-          </div>
-        </div>
-      </div>
+      <div class="scan-invitation" ref="{{ drawScanBoard }}"></div>
     </sc-if>
 
     <!-- footer: counter + dots -->
@@ -1572,7 +1599,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                 <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">Selfie (optional)</span>
                 <sc-if value="{{ padSelfie }}" hint-placeholder-val="">
                   <div style="display:flex;align-items:center;gap:12px">
-                    <div style="width:86px;height:86px;flex:none;border-radius:12px;background-image:url('{{ padSelfie }}');background-size:cover;background-position:center;border:3px solid #fffdf6;box-shadow:0 4px 12px rgba(60,45,20,.25)"></div>
+                    <img src="{{ padSelfie }}" alt="Attached selfie" style="width:86px;height:86px;flex:none;border-radius:12px;object-fit:cover;border:3px solid #fffdf6;box-shadow:0 4px 12px rgba(60,45,20,.25)">
                     <div style="display:flex;flex-direction:column;gap:8px">
                       <button onClick="{{ openPhotoEditor }}" style="border:1px solid #a07f3a;background:#efe4c9;color:#3a3226;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Frame all 3</button>
                       <button onClick="{{ openCam }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Retake</button>
@@ -1636,7 +1663,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                 <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">Selfie (optional)</span>
                 <sc-if value="{{ padSelfie }}" hint-placeholder-val="">
                   <div style="display:flex;align-items:center;gap:12px">
-                    <div style="width:86px;height:86px;flex:none;border-radius:12px;background-image:url('{{ padSelfie }}');background-size:cover;background-position:center;border:3px solid #fffdf6;box-shadow:0 4px 12px rgba(60,45,20,.25)"></div>
+                    <img src="{{ padSelfie }}" alt="Attached selfie" style="width:86px;height:86px;flex:none;border-radius:12px;object-fit:cover;border:3px solid #fffdf6;box-shadow:0 4px 12px rgba(60,45,20,.25)">
                     <div style="display:flex;flex-direction:column;gap:8px">
                       <button onClick="{{ openPhotoEditor }}" style="border:1px solid #a07f3a;background:#efe4c9;color:#3a3226;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Frame all 3</button>
                       <button onClick="{{ openCam }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Retake</button>
@@ -1667,7 +1694,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               <div style="display:flex;gap:18px;flex-wrap:wrap">
                 <sc-for list="{{ qrCards }}" as="q" hint-placeholder-count="2">
                   <div style="background:#fffdf6;border:1px solid #e8dfc9;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;align-items:center;gap:10px">
-                    <a href="{{ q.href }}" target="_blank" style="display:block;width:172px;height:172px;border-radius:6px;background-image:url('{{ q.img }}');background-size:contain;background-position:center;background-repeat:no-repeat;background-color:#fdfaf1"></a>
+                    <a href="{{ q.href }}" target="_blank" rel="noopener" style="display:block;width:172px;height:172px;border-radius:6px;overflow:hidden;background-color:#fdfaf1"><img src="{{ q.img }}" alt="{{ q.label }}" style="display:block;width:100%;height:100%;object-fit:contain"></a>
                     <div style="font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:{{ q.fg }}">{{ q.label }}</div>
                     <div style="font-family:'Jost',sans-serif;font-size:13.5px;color:#8a7d63">{{ q.sub }}</div>
                   </div>
@@ -1721,9 +1748,9 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
 
   <!-- ===== OPTIONAL PHOTO PROMPT ===== -->
   <sc-if value="{{ photoPromptOpen }}" hint-placeholder-val="">
-    <div role="dialog" aria-modal="true" aria-label="Add a photo to your note" style="position:fixed;inset:0;z-index:120;background:rgba(6,3,12,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;animation:fadeIn .2s ease both">
+    <div class="n8n-photo-prompt" role="dialog" aria-modal="true" aria-label="Add a photo to your note" style="position:fixed;inset:0;z-index:120;background:rgba(6,3,12,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;box-sizing:border-box;animation:fadeIn .2s ease both">
       <div style="position:absolute;inset:0" onClick="{{ closePhotoPrompt }}"></div>
-      <div style="position:relative;width:min(560px,100%);overflow:hidden;background:#171020;border:1px solid #514861;border-radius:14px;box-shadow:0 36px 100px rgba(5,2,10,.82),0 0 0 1px rgba(255,92,32,.1)">
+      <div class="n8n-photo-prompt-card" style="position:relative;width:min(560px,100%);background:#171020;border:1px solid #514861;border-radius:14px;box-shadow:0 36px 100px rgba(5,2,10,.82),0 0 0 1px rgba(255,92,32,.1)">
         <div style="height:3px;background:linear-gradient(90deg,#fd8925,#ff0c00 68%,transparent)"></div>
         <div style="padding:22px;display:flex;flex-direction:column;gap:18px">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:18px">
@@ -1802,15 +1829,15 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
 
   <!-- ===== CAMERA ===== -->
   <sc-if value="{{ camOpen }}" hint-placeholder-val="">
-    <div data-screen-label="Selfie camera" style="position:fixed;inset:0;z-index:130;background:rgba(6,3,12,.86);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;animation:fadeIn .2s ease both">
+    <div class="n8n-selfie-camera" data-screen-label="Selfie camera" style="position:fixed;inset:0;z-index:130;background:rgba(6,3,12,.86);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;box-sizing:border-box;animation:fadeIn .2s ease both">
       <div style="width:min(560px,94vw);background:#1d1810;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 80px rgba(0,0,0,.6)">
         <div style="display:flex;align-items:center;justify-content:space-between">
           <div style="font-family:'Jost',sans-serif;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:#cbb98e">Say cheese</div>
           <button onClick="{{ closeCam }}" style="width:38px;height:38px;border-radius:50%;border:1px solid rgba(203,185,142,.4);background:transparent;color:#cbb98e;font-size:18px;cursor:pointer">✕</button>
         </div>
-        <div style="position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#0d0a05">
+        <div class="n8n-selfie-preview" style="position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#0d0a05">
           <sc-if value="{{ camShot }}" hint-placeholder-val="">
-            <div style="position:absolute;inset:0;background-image:url('{{ camShot }}');background-size:cover;background-position:center"></div>
+            <img src="{{ camShot }}" alt="Captured selfie" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
           </sc-if>
           <sc-if value="{{ camLive }}" hint-placeholder-val="{{ true }}">
             <video ref="{{ setVideo }}" autoPlay="{{ true }}" playsInline="{{ true }}" muted="{{ true }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video>
@@ -2052,7 +2079,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
           </sc-if>
           <div style="font-size:12.5px;line-height:1.5;color:#8a7d63;font-style:italic">Important: the Guest app QR sends straight into this wall with approval. WhatsApp and Telegram QR codes open chats to your configured number or username; they do not automatically enter the wall unless a relay bot is added.</div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:12px 14px">
-            <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;color:#3a3226">Centered QR scan board</span><span style="font-size:12.5px;color:#8a7d63">Creative scan prompt in the middle of the LED wall</span></div>
+            <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;color:#3a3226">Scan now invitation</span><span style="font-size:12.5px;color:#8a7d63">Creative scan prompt in the middle of the LED wall</span></div>
             <button onClick="{{ toggleShowQr }}" role="switch" aria-checked="{{ qrAria }}" style="position:relative;width:52px;height:30px;border-radius:16px;border:none;cursor:pointer;background:{{ qrBg }};transition:background .2s ease;flex:none"><span style="position:absolute;top:3px;left:{{ qrKnob }}px;width:24px;height:24px;border-radius:50%;background:#fffdf6;box-shadow:0 1px 4px rgba(60,45,20,.35);transition:left .2s ease"></span></button>
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:12px">
@@ -2075,7 +2102,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <div style="display:flex;align-items:center;gap:12px">
               <div style="position:relative;width:72px;height:72px;flex:none;border-radius:12px;overflow:hidden;background:linear-gradient(145deg,#fffdf6,#efe4c9);box-shadow:inset 0 0 0 1px rgba(160,127,58,.22)">
                 <sc-if value="{{ hasLowerThirdPhoto }}" hint-placeholder-val="">
-                  <div style="position:absolute;inset:0;background-image:url('{{ lowerThirdPhoto }}');background-size:cover;background-position:center"></div>
+                  <img src="{{ lowerThirdPhoto }}" alt="Couple portrait" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
                 </sc-if>
                 <sc-if value="{{ noLowerThirdPhoto }}" hint-placeholder-val="{{ true }}">
                   <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:26px;color:#6c5626">{{ monogramShort }}</div>
@@ -2109,7 +2136,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
           <div style="display:flex;flex-direction:column;gap:8px">
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Scan board timing</span>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:10px 12px">
-              <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;color:#3a3226">Auto pop</span><span style="font-size:12px;color:#8a7d63">{{ qrRhythmSwitchText }}</span></div>
+              <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;color:#3a3226">Repeat invitation</span><span style="font-size:12px;color:#8a7d63">{{ qrRhythmSwitchText }}</span></div>
               <button onClick="{{ toggleQrRhythm }}" role="switch" aria-checked="{{ qrRhythmAria }}" style="position:relative;width:52px;height:30px;border-radius:16px;border:none;cursor:pointer;background:{{ qrRhythmBg }};transition:background .2s ease;flex:none"><span style="position:absolute;top:3px;left:{{ qrRhythmKnob }}px;width:24px;height:24px;border-radius:50%;background:#fffdf6;box-shadow:0 1px 4px rgba(60,45,20,.35);transition:left .2s ease"></span></button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -2232,7 +2259,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               <span style="color:#8f8998">Full ID</span><code style="color:#ff7b45;word-break:break-all">{{ reviewFullId }}</code>
             </div>
             <sc-if value="{{ reviewHasSelfie }}" hint-placeholder-val="">
-              <div style="display:flex;flex-direction:column;gap:7px"><span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8f8998">Attached photo</span><div style="height:170px;border:1px solid #393247;border-radius:8px;background-image:url('{{ reviewSelfie }}');background-size:cover;background-position:center"></div></div>
+              <div style="display:flex;flex-direction:column;gap:7px"><span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8f8998">Attached photo</span><img src="{{ reviewSelfie }}" alt="Attached selfie" style="width:100%;height:170px;border:1px solid #393247;border-radius:8px;object-fit:cover"></div>
             </sc-if>
             <button onClick="{{ copyReviewId }}" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Jost',sans-serif;font-size:13.5px;padding:11px 12px;border-radius:8px;cursor:pointer">Copy message ID</button>
             <div style="flex:1"></div>
@@ -2252,7 +2279,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
 
   <!-- toast -->
   <sc-if value="{{ toastShow }}" hint-placeholder-val="">
-    <div style="position:fixed;left:50%;bottom:30px;z-index:140;transform:translateX(-50%);background:#2a2318;color:#f4eee0;font-family:'Jost',sans-serif;font-size:16px;letter-spacing:.04em;padding:14px 26px;border-radius:30px;box-shadow:0 16px 40px rgba(0,0,0,.45);animation:toastIn .3s ease both;pointer-events:none">{{ toastText }}</div>
+    <div class="n8n-wall-toast" style="position:fixed;left:50%;z-index:140;transform:translateX(-50%);background:#2a2318;color:#f4eee0;font-family:'Jost',sans-serif;font-size:16px;letter-spacing:.04em;padding:14px 26px;border-radius:30px;box-shadow:0 16px 40px rgba(0,0,0,.45);animation:toastIn .3s ease both;pointer-events:none">{{ toastText }}</div>
   </sc-if>
 </div>
 </x-dc>
@@ -2330,12 +2357,12 @@ class Component extends DCLogic {
     stageBgOn: false,
     stageBgImage: null,
     stageBgDim: 20,
-    showQr: true,
+    showQr: false,
     qrSourceCode: 'main-qr',
-    qrRhythm: 'cycle',
+    qrRhythm: 'always',
     qrBoardScale: 100,
     qrBoardX: 50,
-    qrBoardY: 57,
+    qrBoardY: 50,
     qrItems: { guest: true, whatsapp: true, telegram: true }
   };
 
@@ -2575,7 +2602,7 @@ class Component extends DCLogic {
     if (this.state.ledMode) {
       document.title = 'LED Display - Event Wall';
       setTimeout(() => {
-        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        if (window.top === window && document.documentElement.requestFullscreen && !document.fullscreenElement) {
           document.documentElement.requestFullscreen().catch(() => {});
         }
       }, 600);
@@ -2632,11 +2659,19 @@ class Component extends DCLogic {
       : cfg.displayMode;
   }
 
+  invitationActive(cfg, now) {
+    return !this.state.guestMode && window.ScanBoard.visible(cfg, now) &&
+      window.ScanBoard.destinations(cfg, this.baseAppUrl()).length > 0;
+  }
+
   tick() {
     const { cfg } = this.state;
     if (!cfg) return;
     this.onResize();
     const now = Date.now();
+    const inviting = this.invitationActive(cfg, now);
+    if (inviting !== !!this.state.inviting) this.setState({ inviting });
+    if (inviting) { this.lastAdv = now; return; }
     const randomEnabled = !!(cfg.randomSelfieStyle || cfg.randomDisplayMode);
     const nextBeat = this.randomBeatFor(cfg, now);
     if (randomEnabled && nextBeat !== this.state.randomBeat) {
@@ -3482,7 +3517,21 @@ class Component extends DCLogic {
 
   setVideo = (el) => {
     this.videoEl = el;
-    if (el && this.stream) { el.srcObject = this.stream; const p = el.play(); if (p && p.catch) p.catch(() => {}); }
+    const stream = this.stream;
+    if (!el || !stream || el.srcObject === stream) return;
+    // Camera permission can arrive before the first frame on mobile browsers.
+    const current = () => this.videoEl === el && this.stream === stream;
+    el.onplaying = () => {
+      if (current() && el.readyState >= 2 && el.videoWidth && el.videoHeight) this.setState({ camReady: true });
+    };
+    el.onerror = () => {
+      if (!current()) return;
+      this.stopStream();
+      this.setState({ camReady: false, camError: 'Could not start the camera. Try again or choose a photo.' });
+    };
+    el.srcObject = stream;
+    const playing = el.play();
+    if (playing) playing.catch(el.onerror);
   };
 
   openCam = async () => {
@@ -3505,8 +3554,7 @@ class Component extends DCLogic {
         return;
       }
       this.stream = stream;
-      if (this.videoEl) { this.videoEl.srcObject = stream; const p = this.videoEl.play(); if (p && p.catch) p.catch(() => {}); }
-      this.setState({ camReady: true });
+      if (this.videoEl) this.setVideo(this.videoEl);
     } catch (err) {
       if (requestId === this.cameraRequestId) {
         this.setState({ camError: 'Camera permission was not available. Choose a photo below instead, or allow camera access and try again.', camReady: false });
@@ -3522,7 +3570,7 @@ class Component extends DCLogic {
 
   capturePhoto = () => {
     const v = this.videoEl;
-    if (!v || !v.videoWidth) {
+    if (!v || !v.videoWidth || !v.videoHeight || v.readyState < 2) {
       this.showToast('The camera is still starting. Try again in a moment.');
       return;
     }
@@ -3536,7 +3584,7 @@ class Component extends DCLogic {
     ctx.translate(width, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(v, 0, 0, v.videoWidth, v.videoHeight, 0, 0, width, height);
-    this.setState({ camShot: c.toDataURL('image/jpeg', 0.82) });
+    this.setState({ camShot: c.toDataURL('image/jpeg', 0.82), camReady: false });
   };
 
   retakePhoto = () => this.setState({ camShot: null });
@@ -3614,7 +3662,7 @@ class Component extends DCLogic {
       photoEditorOpen: true,
       photoCropDraggingStyle: ''
     });
-    this.showToast(pending ? 'Photo ready. Frame it, then send.' : 'Photo ready. Set all three LED crops.');
+    if (!this.state.guestMode) this.showToast(pending ? 'Photo ready. Frame it, then send.' : 'Photo ready. Set all three LED crops.');
   }
 
   useShot = () => this.finishPhotoAttachment(this.state.camShot);
@@ -3675,7 +3723,7 @@ class Component extends DCLogic {
   }
   onQrBoardScale = (e) => this.setCfg({ qrBoardScale: this.rangeValue(e, 100, 65, 125) });
   onQrBoardX = (e) => this.setCfg({ qrBoardX: this.rangeValue(e, 50, 30, 70) });
-  onQrBoardY = (e) => this.setCfg({ qrBoardY: this.rangeValue(e, 57, 35, 75) });
+  onQrBoardY = (e) => this.setCfg({ qrBoardY: this.rangeValue(e, 50, 35, 75) });
   onCustomColor = (key, e) => {
     const value = (e.target.value || '').trim();
     if (!/^#[0-9a-f]{6}$/i.test(value)) return;
@@ -3715,8 +3763,8 @@ class Component extends DCLogic {
     this.setState({ presentMenuOpen: false });
   };
   togglePresentation = () => this.openLedDisplay();
-  toggleShowQr = () => this.setCfg({ showQr: !this.state.cfg.showQr });
-  setQrRhythm = (qrRhythm) => this.setCfg({ qrRhythm });
+  toggleShowQr = () => this.setCfg({ showQr: !this.state.cfg.showQr, qrStartedAt: Date.now() });
+  setQrRhythm = (qrRhythm) => this.setCfg({ qrRhythm, qrStartedAt: Date.now() });
   toggleQrRhythm = () => {
     const current = this.state.cfg.qrRhythm || this.DEFAULT_CFG.qrRhythm;
     this.setQrRhythm(current === 'cycle' ? 'always' : 'cycle');
@@ -3963,7 +4011,7 @@ class Component extends DCLogic {
   }
 
   qrUrl(data, size) {
-    return 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&qzone=2&color=2c261b&bgcolor=fdfaf1&data=' + encodeURIComponent(data);
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.scanCodeSvg(data));
   }
   waLink(cfg) { return 'https://wa.me/' + (cfg.waNumber || '').replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent('Our note for the wall: '); }
   tgLink(cfg) { return 'https://t.me/' + (cfg.tgHandle || '').replace(/^@/, ''); }
@@ -3984,10 +4032,13 @@ class Component extends DCLogic {
   }
   guestLink(channel) {
     const u = new URL(this.baseAppUrl());
+    const pin = new URLSearchParams(window.location.search);
+    const event = pin.get('e') || pin.get('wall');
+    if (event) u.searchParams.set('e', event);
     u.searchParams.set('guest', '1');
     if (channel) u.searchParams.set('channel', channel);
     u.searchParams.set('code', this.state.cfg.qrSourceCode || 'main-qr');
-    return u.toString();
+    return window.guestQrUrl(u.href);
   }
   shortUrl(url) {
     return (url || '').replace(/^https?:\/\//, '').replace(/\/Wedding%20Message%20Wall\.dc\.html.*/, '');
@@ -4342,11 +4393,8 @@ class Component extends DCLogic {
     const lowerThirdPhoto = cfg.lowerThirdPhoto || '';
     const hasLowerThirdPhoto = !!lowerThirdPhoto;
     const showLowerThirdPhoto = hasLowerThirdPhoto && !!cfg.lowerThirdPhotoEnabled;
-    const brandLogo = (window.EVENT_BRAND && window.EVENT_BRAND.logo) || '';
-    const showLowerThirdLogo = !showLowerThirdPhoto && !!brandLogo;
-    const showLowerThirdInitials = !showLowerThirdPhoto && !showLowerThirdLogo;
     const lowerThirdImagePills = [
-      pill(brandLogo ? 'Logo' : 'Initials', !showLowerThirdPhoto, this.useLowerThirdInitials),
+      pill('Initials', !showLowerThirdPhoto, this.useLowerThirdInitials),
       {
         label: 'Photo',
         bg: showLowerThirdPhoto ? '#a07f3a' : 'transparent',
@@ -4453,44 +4501,9 @@ class Component extends DCLogic {
       ch.telegram && this.tgReady(cfg) && { key: 'lt', label: 'Open Telegram', href: this.tgLink(cfg), bg: this.CH_META.telegram.accent }
     ].filter(Boolean);
 
-    // wall QR
-    const wallQrCount = qrCards.length;
-    const wallQrSingle = wallQrCount <= 1;
-    const wallQrCodeSize = wallQrSingle ? 300 : (wallQrCount === 2 ? 210 : 168);
-    const wallQrTileW = wallQrSingle ? 378 : (wallQrCount === 2 ? 270 : 212);
-    const wallQrCardW = wallQrSingle ? 1260 : (wallQrCount === 2 ? 1450 : 1540);
-    const wallQrCardH = wallQrSingle ? 570 : (wallQrCount === 2 ? 500 : 460);
-    const wallQrGap = wallQrSingle ? 0 : 22;
-    const wallQrInfoW = wallQrSingle ? 680 : (wallQrCount === 2 ? 620 : 560);
-    const wallQrHero = wallQrSingle ? 'Scan now' : 'Scan here';
-    const wallQrHeroSize = wallQrSingle ? 78 : 60;
-    const cfgQrBoardScale = Math.max(65, Math.min(125, parseInt(cfg.qrBoardScale, 10) || 100));
-    const cfgQrBoardX = Math.max(30, Math.min(70, parseInt(cfg.qrBoardX, 10) || 50));
-    const cfgQrBoardY = Math.max(35, Math.min(75, parseInt(cfg.qrBoardY, 10) || 57));
-    const wallQrBoardScale = (cfgQrBoardScale / 100).toFixed(2);
-    const wallQrBoardX = cfgQrBoardX;
-    const wallQrBoardY = cfgQrBoardY;
-    const qrRhythm = cfg.qrRhythm || this.DEFAULT_CFG.qrRhythm;
-    const wallQrAnimation = qrRhythm === 'always'
-      ? 'qrLowerThirdIn .7s cubic-bezier(.16,1,.3,1) both'
-      : 'qrLowerThirdCycle 34s ease-in-out infinite';
-    const wallQrTitle = 'Leave a note for ' + cfg.names;
-    const wallQrDescription = wallQrSingle ? 'Type, handwrite, or add a selfie for the LED wall' : 'Type, handwrite, selfie, WhatsApp, or Telegram from your seat';
-    const qrPrompts = { guest: 'write / selfie', whatsapp: 'chat link', telegram: 'bot link' };
-    const wallQrItems = qrCards.map(q => ({
-      key: 'w' + q.key,
-      img: q.img,
-      label: q.label,
-      fg: q.fg,
-      href: q.href,
-      prompt: qrPrompts[q.kind] || 'scan to send',
-      tileW: wallQrTileW,
-      codeSize: wallQrCodeSize,
-      glowSize: wallQrCodeSize + 42,
-      pad: wallQrSingle ? 18 : 14,
-      halo: q.fg + '30'
-    }));
-    const showWallQr = cfg.showQr && wallQrItems.length > 0 && !gridMode;
+    const showWallQr = this.invitationActive(cfg, Date.now());
+    const drawScanBoard = el => { if (el) window.ScanBoard.draw(el, cfg, this.baseAppUrl()); };
+    const { qrRhythm, qrBoardScale: cfgQrBoardScale, qrBoardX: cfgQrBoardX, qrBoardY: cfgQrBoardY } = window.ScanBoard.settings(cfg);
 
     // settings channel pills
     const chPill = (label, k) => ({
@@ -4610,7 +4623,6 @@ class Component extends DCLogic {
       sweepC: theme.sweep,
       monogram, monogramShort,
       lowerThirdPhoto, hasLowerThirdPhoto, noLowerThirdPhoto: !hasLowerThirdPhoto,
-      showLowerThirdPhoto, showLowerThirdInitials, showLowerThirdLogo, brandLogo,
       particles,
 
       // heading
@@ -4635,12 +4647,8 @@ class Component extends DCLogic {
       counterText,
 
       // wall QR
-      showWallQr, wallQrItems, wallQrCardW, wallQrCardH, wallQrGap, wallQrAnimation,
-      wallQrBoardScale, wallQrBoardX, wallQrBoardY,
-      wallQrInfoW, wallQrHero, wallQrHeroSize,
-      wallQrTitle, wallQrDescription, wallTapeBg: '#e7dcc2cc',
+      showWallQr, drawScanBoard,
 
-      // chrome
       showHostChrome: hostMode,
       showPresentBtn: hostMode,
       presentMenuOpen: hostMode && s.presentMenuOpen,
@@ -4888,14 +4896,14 @@ class Component extends DCLogic {
       cfgStageBgDim: Math.round(this.dimOf(cfg.stageBgDim) * 100),
       onStageBgDim: this.onStageBgDim, pickStageBg: this.pickStageBg, removeStageBg: this.removeStageBg,
       setStageBgInput: this.setStageBgInput, onStageBgPicked: this.onStageBgPicked,
-      qrRhythmPills: [qrRhythmPill('Pop in sometimes', 'cycle'), qrRhythmPill('Always show', 'always')],
+      qrRhythmPills: [qrRhythmPill('At intervals', 'cycle'), qrRhythmPill('Always show', 'always')],
       qrRhythmAria: qrRhythm === 'cycle' ? 'true' : 'false',
       qrRhythmBg: qrRhythm === 'cycle' ? '#a07f3a' : '#d9cdb2',
       qrRhythmKnob: qrRhythm === 'cycle' ? 25 : 3,
       qrRhythmSwitchText: qrRhythm === 'cycle' ? 'On - board appears and rests' : 'Off - board stays visible',
       toggleQrRhythm: this.toggleQrRhythm,
       qrQuickHint: qrRhythm === 'cycle' ? 'Pop + channels' : 'Always + channels',
-      qrRhythmHint: qrRhythm === 'cycle' ? 'Scan board appears, rests, then returns during the session.' : 'Scan board stays visible on the wall.',
+      qrRhythmHint: qrRhythm === 'cycle' ? 'Set the invitation and message durations in Scan now on the control room toolbar.' : 'Scan board stays visible on the wall.',
       palettePills: Object.keys(this.PALETTES).map(k => pill(this.PALETTES[k].label, cfg.penPalette === k, () => this.setState(prev => { const c = { ...prev.cfg, penPalette: k }; this.saveSoon(c, prev.messages); return { cfg: c, padInk: 0 }; }), this.PALETTES[k].inks.map(x => ({ hex: x.hex })))),
       modAria: cfg.moderation ? 'true' : 'false',
       modBg: cfg.moderation ? '#a07f3a' : '#d9cdb2',

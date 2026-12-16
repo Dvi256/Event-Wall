@@ -60,13 +60,10 @@
   const qLabel = () => `Question ${S.index + 1} of ${S.total}`;
   const sizeOf = text => (text.length > 150 ? ' xl' : text.length > 90 ? ' lg' : '');
   const withWall = url => (PIN ? url + (url.includes('?') ? '&' : '?') + 'e=' + PIN : url);   // keeps a link on one event
-  const guestUrl = () => withWall((baseUrl || window.location.origin) + window.location.pathname);
-  const homeUrl = () => withWall((baseUrl || window.location.origin) + window.location.pathname + '?view=home');
+  const guestUrl = () => window.guestQrUrl(withWall((baseUrl || window.location.origin) + window.location.pathname));
+  const homeUrl = () => window.guestQrUrl(withWall((baseUrl || window.location.origin) + window.location.pathname + '?view=home'));
   const ICONS = (window.WallGuest && window.WallGuest.icons) || {};
-  const qrSrc = data => {
-    const blue = root.dataset.theme !== 'classic';
-    return 'https://api.qrserver.com/v1/create-qr-code/?size=640x640&qzone=2&color=' + (blue ? '141a45' : '2c261b') + '&bgcolor=' + (blue ? 'ffffff' : 'fdfaf1') + '&data=' + encodeURIComponent(data);
-  };
+  const qrSrc = data => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.scanCodeSvg(data));
 
   async function post(path, body) {
     const t0 = Date.now();
@@ -339,7 +336,7 @@
           <div class="kicker">${p === 'lobby' ? 'Starting in a moment' : 'Coming up'}</div>
           <h1>Scan to join the quiz</h1>
           <ol class="steps">
-            <li><b>1</b>Scan the code with your phone camera</li>
+            <li><b>1</b>Scan with your camera and tap the link</li>
             <li><b>2</b>Sign in with your name</li>
             <li><b>3</b>${open ? 'Play on your phone when the quiz opens. Top scores win a prize' : 'Answer fast. The first correct answers win a prize'}</li>
           </ol>
@@ -406,7 +403,7 @@
           <div class="kicker">Open now &middot; play any time</div>
           <h1>Scan to play the quiz</h1>
           <ol class="steps">
-            <li><b>1</b>Scan the code with your phone camera</li>
+            <li><b>1</b>Scan with your camera and tap the link</li>
             <li><b>2</b>Sign in with your name</li>
             <li><b>3</b>Answer ${S.total} ${plural(S.total, 'question', 'questions')}. Fast correct answers score the most</li>
           </ol>

@@ -340,7 +340,8 @@
   }
 
   /* ---------- guest phone ---------- */
-  .phone { max-width: 520px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; gap: 16px; padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 17px; }
+  html.wg-guest #app { padding-left: var(--wg-safe-left, 0px); padding-right: var(--wg-safe-right, 0px); }
+  .phone { max-width: 520px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; gap: 16px; padding: calc(16px + var(--wg-safe-top, 0px)) 16px calc(20px + var(--wg-nav-height, 0px)); font-size: 17px; }
   .ph-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .ph-head .serif { font-size: 24px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ph-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -363,8 +364,7 @@
   .result { font-size: 32px; font-weight: 600; color: var(--text); line-height: 1.15; }
   .result.good { color: var(--good); } .result.bad { color: var(--bad); }
   .prizebox { margin-top: 14px; border-radius: 12px; padding: 14px; background: var(--grad); color: #fff; font-weight: 500; line-height: 1.35; }
-  /* guests' home screen and the room the menu at the bottom needs */
-  html.wg-has-nav .phone { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  /* guests' home screen */
   .hub { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid var(--line); background: var(--card); border-radius: 16px; color: var(--text); text-decoration: none; }
   .hub svg { flex: none; width: 48px; height: 48px; padding: 11px; box-sizing: border-box; border-radius: 13px; background: var(--grad); color: #fff; }
   .hub div { flex: 1; min-width: 0; }
@@ -466,6 +466,7 @@
 </head>
 <body>
 <div id="app"></div>
+<script src="./scan-code.js"></script>
 <script src="./quiz.js"></script>
 </body>
 </html>

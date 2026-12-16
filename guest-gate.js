@@ -31,6 +31,8 @@
   // wider than the screen and the browser fits it in. This one number sets how small
   // (1 = natural size). To try another size on a phone, add &scale=0.7 to a guest link.
   var PHONE_SCALE = 0.75;
+  var root = document.documentElement;
+  var android = /Android/i.test(window.navigator.userAgent);
 
   function phoneScale() {
     var size = PHONE_SCALE;
@@ -45,8 +47,11 @@
   }
 
   function fitPhone() {
-    if (!document.head || Math.min(window.screen.width, window.screen.height) > 600) return;   // tablets and computers keep their size
-    var size = phoneScale();
+    if (!document.head) return;
+    var small = Math.min(window.screen.width, window.screen.height) <= 600;
+    if (!small && !android) return;  // computers keep their size
+    var size = small ? phoneScale() : 1;
+    root.style.setProperty('--wg-scale', String(size));
     // An iPhone zooms in on a text box whose letters look small to it; this keeps the page still.
     var still = /iP(hone|od)/.test(window.navigator.userAgent) ? ['maximum-scale=' + size] : [];
     var metas = document.querySelectorAll('meta[name="viewport"]');
@@ -61,8 +66,8 @@
       var base = metas[i].getAttribute('data-wg-base') || metas[i].getAttribute('content') || 'width=device-width';
       if (!metas[i].getAttribute('data-wg-base')) metas[i].setAttribute('data-wg-base', base);
       var content = base.split(',').map(function (part) { return part.trim(); }).filter(function (part) {
-        return part && !/^(initial|maximum|minimum)-scales*=/.test(part);
-      }).concat(['initial-scale=' + size], still).join(', ');
+        return part && !/^(?:(?:initial|maximum|minimum)-scale|interactive-widget|viewport-fit)\s*=/i.test(part);
+      }).concat(['initial-scale=' + size, 'viewport-fit=cover', 'interactive-widget=resizes-content'], still).join(', ');
       if (metas[i].getAttribute('content') !== content) metas[i].setAttribute('content', content);
     }
     if (!document.getElementById('wg-fit')) {
@@ -74,6 +79,9 @@
   }
 
   if (wallGuest || quizGuest) {
+    root.classList.add('wg-guest');
+    if (android) root.classList.add('wg-android');
+    addStyles();
     fitPhone();
     document.addEventListener('DOMContentLoaded', fitPhone);
     window.addEventListener('load', fitPhone);
@@ -81,6 +89,22 @@
     try {
       new MutationObserver(fitPhone).observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['content'] });
     } catch (err) {}
+    // Safari and some Android webviews resize only the visible part when typing.
+    // Ignore pinch zoom and browser toolbar movement.
+    if (window.visualViewport && (android || navigator.maxTouchPoints > 0)) {
+      var visual = window.visualViewport;
+      function keyboardInset() {
+        var scale = parseFloat(root.style.getPropertyValue('--wg-scale')) || 1;
+        var covered = window.innerHeight - visual.height - visual.offsetTop;
+        var typing = document.activeElement && document.activeElement.matches('input,textarea,[contenteditable="true"]');
+        var open = typing && Math.abs(visual.scale - scale) < 0.05 && covered * scale > 100;
+        root.style.setProperty('--wg-keyboard', (open ? Math.ceil(covered) : 0) + 'px');
+      }
+      visual.addEventListener('resize', keyboardInset);
+      visual.addEventListener('scroll', keyboardInset);
+      document.addEventListener('focusin', keyboardInset);
+      document.addEventListener('focusout', keyboardInset);
+    }
   }
 
   var current = null;   // { id, name, token }
@@ -91,6 +115,11 @@
   var bannerKind = '';
   var nav = null;
   var navWanted = true;
+  var sizes = window.ResizeObserver ? new ResizeObserver(measureBars) : null;
+  function measureBars() {
+    root.style.setProperty('--wg-menu', (nav ? nav.offsetHeight : 0) + 'px');
+    root.style.setProperty('--wg-strip', (banner ? banner.offsetHeight + 19 : 0) + 'px');
+  }
   var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   var ICONS = {
     home: SVG + '<path d="M3.5 11.5 12 4.2l8.5 7.3"/><path d="M5.8 10v9.6h12.4V10"/><path d="M10 19.6v-5.2h4v5.2"/></svg>',
@@ -155,7 +184,25 @@
     var style = document.createElement('style');
     style.id = 'wg-style';
     style.textContent = [
+      // A three-button bar can cover the page even when Android reports a zero inset.
+      // Reserve 56 screen pixels, accounting for the guest page's initial zoom.
+      "html.wg-android{--wg-android-bottom:calc(56px / var(--wg-scale,1))}",
+      // Device insets are measured before the page is scaled. The keyboard
+      // measurement from visualViewport is already in layout coordinates.
+      "html.wg-guest{",
+      "  --wg-device-top:env(safe-area-inset-top,0px);",
+      "  --wg-device-right:env(safe-area-inset-right,0px);",
+      "  --wg-device-bottom:env(safe-area-inset-bottom,0px);",
+      "  --wg-device-left:env(safe-area-inset-left,0px);",
+      "  --wg-safe-top:calc(var(--wg-device-top) / var(--wg-scale,1));",
+      "  --wg-safe-right:calc(var(--wg-device-right) / var(--wg-scale,1));",
+      "  --wg-safe-bottom:max(calc(var(--wg-device-bottom) / var(--wg-scale,1)),var(--wg-android-bottom,0px),var(--wg-keyboard,0px));",
+      "  --wg-safe-left:calc(var(--wg-device-left) / var(--wg-scale,1));",
+      "  --wg-nav-height:calc(var(--wg-safe-bottom) + var(--wg-menu,0px));",
+      "  scroll-padding-bottom:var(--wg-nav-height);",
+      "}",
       ".wg-back{position:fixed;inset:0;z-index:2147483000;display:flex;padding:20px;overflow:auto;box-sizing:border-box;background:var(--wg-bg,radial-gradient(900px 600px at 80% 10%,rgba(255,60,0,.16),transparent 60%),#0e0918);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif;color:#d1cece;-webkit-text-size-adjust:100%}",
+      ".wg-back{padding:calc(20px + var(--wg-safe-top)) calc(20px + var(--wg-safe-right)) calc(20px + var(--wg-safe-bottom)) calc(20px + var(--wg-safe-left))}",
       ".wg-card{width:100%;max-width:420px;margin:auto;box-sizing:border-box;background:var(--wg-card,#171020);border:1px solid var(--wg-line,#393247);border-radius:18px;padding:28px 22px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 28px 72px rgba(5,2,10,.6)}",
       ".wg-logo{display:block;height:92px;width:auto;max-width:74%;margin:0 auto 14px;object-fit:contain}",
       ".wg-names{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:30px;line-height:1.1;color:#f5f3f7;text-align:center}",
@@ -171,21 +218,23 @@
       ".wg-btn:focus-visible,.wg-link:focus-visible,.wg-quiz a:focus-visible,.wg-quiz button:focus-visible{outline:2px solid #fff;outline-offset:2px}",
       ".wg-link{border:none;background:none;color:#a9a5ad;font-family:inherit;font-size:15px;padding:8px;cursor:pointer;text-decoration:underline}",
       ".wg-note{margin:0;font-size:13px;line-height:1.4;color:#8f8998;text-align:center}",
-      ".wg-quiz{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147482000;display:flex;align-items:center;gap:8px;max-width:520px;margin:0 auto;padding:6px 6px 6px 16px;border-radius:14px;background:var(--wg-grad,linear-gradient(30deg,#fd8925,#ff0c00));box-shadow:0 14px 34px rgba(5,2,10,.55);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif}",
+      ".wg-quiz{position:fixed;left:calc(12px + var(--wg-safe-left));right:calc(12px + var(--wg-safe-right));bottom:calc(11px + var(--wg-nav-height));z-index:2147482000;display:flex;align-items:center;gap:8px;max-width:520px;margin:0 auto;padding:6px 6px 6px 16px;border-radius:14px;background:var(--wg-grad,linear-gradient(30deg,#fd8925,#ff0c00));box-shadow:0 14px 34px rgba(5,2,10,.55);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif}",
       ".wg-quiz a{flex:1;color:#fff;text-decoration:none;font-size:16px;font-weight:600;padding:8px 0}",
       ".wg-quiz a span{display:block;font-size:13px;font-weight:400;opacity:.92}",
       ".wg-quiz button{flex:none;width:40px;height:40px;border:none;border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:18px;cursor:pointer}",
-      ".wg-nav{position:fixed;left:0;right:0;bottom:0;z-index:2147481000;display:flex;justify-content:center;gap:6px;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));box-sizing:border-box;background:var(--wg-nav,rgba(16,11,26,.96));border-top:1px solid var(--wg-line,#393247);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif}",
+      ".wg-nav{position:fixed;left:0;right:0;bottom:var(--wg-safe-bottom);z-index:2147481000;display:flex;justify-content:center;gap:6px;padding:6px calc(10px + var(--wg-safe-right)) 6px calc(10px + var(--wg-safe-left));box-sizing:border-box;background:var(--wg-nav,rgba(16,11,26,.96));border-top:1px solid var(--wg-line,#393247);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif}",
+      ".wg-nav::after{content:'';position:absolute;top:100%;left:0;right:0;height:var(--wg-safe-bottom);background:inherit;pointer-events:none}",
       ".wg-nav a{position:relative;flex:1;max-width:160px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;color:#a9a5ad;text-decoration:none;font-size:12.5px;letter-spacing:.04em;-webkit-tap-highlight-color:transparent}",
       ".wg-nav a svg{width:23px;height:23px}",
       ".wg-nav a.on{color:#fff;background:rgba(255,255,255,.1)}",
       ".wg-nav a:focus-visible{outline:2px solid #fff;outline-offset:-2px}",
       ".wg-nav a i{position:absolute;top:6px;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:#4fd6a0;box-shadow:0 0 0 2px rgba(0,0,0,.45)}",
-      "html.wg-has-nav .wg-quiz{bottom:calc(74px + env(safe-area-inset-bottom,0px))}",
-      "html.wg-has-nav.wg-on-wall .n8n-guest-entry{bottom:calc(63px + var(--wg-strip,0px) + env(safe-area-inset-bottom,0px)) !important}",
+      "html.wg-guest .n8n-guest-entry{top:var(--wg-safe-top) !important;bottom:calc(var(--wg-nav-height) + var(--wg-strip,0px)) !important;padding-left:var(--wg-safe-left);padding-right:var(--wg-safe-right);scroll-padding-block:12px}",
       // On the messages page the menu sits above the note form and below its pop-ups and messages.
       "html.wg-on-wall .wg-nav{z-index:110}",
-      "html.wg-on-wall .wg-quiz{z-index:115}"
+      "html.wg-on-wall .wg-quiz{z-index:115}",
+      // Photo dialogs live inside the wall's fixed stacking context, below these siblings.
+      "html.wg-guest:has(.n8n-photo-prompt,.n8n-photo-editor-backdrop,.n8n-selfie-camera) :is(.wg-nav,.wg-quiz){visibility:hidden;pointer-events:none}"
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -312,9 +361,10 @@
 
   function hideBanner() {
     if (!banner) return;
+    if (sizes) sizes.unobserve(banner);
     banner.remove();
     banner = null;
-    document.documentElement.style.setProperty('--wg-strip', '0px');
+    measureBars();
   }
 
   // On the wall's guest page: a strip that takes the guest to the quiz while one is running.
@@ -347,7 +397,8 @@
     banner.appendChild(close);
     document.body.appendChild(banner);
     // Room for the strip, so it never lies over the end of the note form.
-    document.documentElement.style.setProperty('--wg-strip', (banner.offsetHeight + 19) + 'px');
+    if (sizes) sizes.observe(banner);
+    measureBars();
   }
 
   function withWall(url) {
@@ -360,8 +411,11 @@
     document.documentElement.classList.toggle('wg-has-nav', show);
     document.documentElement.classList.toggle('wg-on-wall', show && wallGuest);
     if (!show) {
-      if (nav) nav.remove();
+      if (!nav) return;
+      if (sizes) sizes.unobserve(nav);
+      nav.remove();
       nav = null;
+      measureBars();
       return;
     }
     if (!nav) {
@@ -382,6 +436,8 @@
         nav.appendChild(a);
       });
       document.body.appendChild(nav);
+      if (sizes) sizes.observe(nav);
+      measureBars();
     }
     // A green dot on Quiz while the quiz can be played or its results are on show.
     var live = ['lobby', 'ready', 'open', 'play', 'show'].indexOf(access.quiz) >= 0;

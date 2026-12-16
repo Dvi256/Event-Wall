@@ -1,0 +1,261 @@
+// Desktop Control's editor uses an isolated draft until the operator applies it.
+(function () {
+  'use strict';
+  const css = `
+    #scan-dialog { color-scheme:dark; width:min(988px,96vw); max-width:none; max-height:95vh; padding:0; overflow:auto; background:#1b1e24; color:#f3f4f7;
+      border:1px solid #464a52; border-radius:16px; box-shadow:0 32px 95px #000b; font:14px/1.4 var(--ui); --soft:#aeb5c0; --line:#343840; --gold:#efd196; }
+    #scan-dialog::backdrop { background:rgba(3,5,10,.72); backdrop-filter:blur(4px) }
+    #scan-dialog [hidden] {display:none!important}
+    #scan-dialog :is(button,label:has(input[type=checkbox]),input[type=range],select){cursor:pointer}
+    #scan-dialog header,#scan-dialog footer,#scan-dialog .sr {display:flex;align-items:center;gap:12px}
+    #scan-dialog header {border-bottom:1px solid var(--line);padding:14px 23px;background:#20242b}
+    #scan-dialog .si {width:34px;height:34px;background:#ead0a01c;color:var(--gold);padding:7px;border-radius:9px}
+    #scan-dialog h2 {font-size:18px;margin:0;letter-spacing:-.3px;font-weight:600}
+    #scan-dialog small {font-size:12px;color:var(--soft);display:block}
+    #scan-dialog .end {margin-left:auto}
+    #scan-dialog .stoggle {display:flex;align-items:center;gap:10px;font-weight:600}
+    #scan-dialog .stoggle input {appearance:none;cursor:pointer;position:relative;width:40px;height:23px;background:#515762;border-radius:20px;margin:0}
+    #scan-dialog .stoggle input:checked {background:#29a770}
+    #scan-dialog .stoggle input:before {content:'';position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0005}
+    #scan-dialog .stoggle input:checked:before {left:20px}
+    #scan-dialog .sclose {font-size:24px;line-height:1;color:#a7afbc;margin-left:8px;padding:4px 6px}
+    #scan-dialog button:hover {filter:brightness(1.18)}
+    #scan-dialog .sgrid {display:grid;grid-template-columns:1.57fr 1fr}
+    #scan-dialog .left {background:#14171c;padding:20px 22px;min-width:0}
+    #scan-dialog .right {border-left:1px solid var(--line);padding:20px 22px;min-width:0}
+    #scan-dialog .caption {color:var(--soft);font-size:11px;text-transform:uppercase;letter-spacing:1.45px;font-weight:600;margin-bottom:12px}
+    #scan-dialog .movie {background:#101013;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;box-shadow:0 0 0 1px #ffffff20}
+    #scan-dialog .artwork {width:1920px;height:1080px;pointer-events:none;transform-origin:0 0;position:absolute;top:0;left:0}
+    #scan-dialog .timing {margin-top:18px;display:flex;flex-direction:column;gap:12px}
+    #scan-dialog .segment {display:flex;padding:3px;background:#101318;border-radius:8px;gap:3px}
+    #scan-dialog .segment button {flex:1;padding:7px 10px;border-radius:6px;min-width:0;font-size:13px;color:#b9bfca;white-space:nowrap}
+    #scan-dialog .segment button[aria-pressed=true] {background:#383e49;box-shadow:0 1px 4px #0004;color:white}
+    #scan-dialog .tab {display:flex;flex-direction:column;gap:16px;margin-top:20px}
+    #scan-dialog .field {display:grid;gap:7px;font-weight:500;font-size:13px;color:#e5e8ef}
+    #scan-dialog input:is([type=text],[type=number]) {background:#12151b;border-radius:7px;border:1px solid #414650;padding:8px 10px;min-width:0;width:100%;font-size:14px;font-weight:400}
+    #scan-dialog input[type=number] {width:77px}
+    #scan-dialog input[type=range] {margin:0;width:100%}
+    #scan-dialog input {accent-color:var(--gold)}
+    #scan-dialog .dest input[type=checkbox] {width:16px;height:16px;margin:0;cursor:pointer}
+    #scan-dialog .dest {display:grid;gap:8px}
+    #scan-dialog .dest label {display:flex;gap:8px;align-items:center}
+    #scan-dialog .theme {display:flex;gap:8px}
+    #scan-dialog .theme button {flex:1;display:grid;justify-items:center;gap:6px;font-size:12px;padding:10px 2px;border:1px solid #454953;border-radius:8px}
+    #scan-dialog .theme i {width:32px;height:22px;border:2px solid var(--tone);outline:1px solid #b49560;box-shadow:inset 0 0 0 1px #c2a36d;border-radius:3px;background:var(--tone)}
+    #scan-dialog .theme [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#ebc48a0d}
+    #scan-dialog .sub {font-weight:600;color:var(--gold)}
+    #scan-dialog .sbtn {border:1px solid #474d58;background:#2d323c;color:#eef0f5;padding:8px 15px;border-radius:8px;font-weight:500;white-space:nowrap;font-size:13px}
+    #scan-dialog .primary {background:var(--gold);color:#282018;border-color:transparent;font-weight:650}
+    #scan-dialog button:disabled {opacity:.5;cursor:default}
+    #scan-dialog footer {padding:14px 22px;border-top:1px solid var(--line)}
+    #scan-dialog .error {color:#ffad9e}
+    #scan-dialog .shelp {color:var(--soft);font-size:13px}
+    #scan-dialog output {font-variant-numeric:tabular-nums}
+    @media(max-width:835px){#scan-dialog .sgrid {grid-template-columns:1fr} #scan-dialog .right {border-left:0} #scan-dialog .sr {flex-wrap:wrap}}
+  `;
+
+  async function portrait(file) {
+    const src = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const side = Math.min(src.width,src.height);
+    canvas.getContext('2d').drawImage(src,(src.width-side)/2,(src.height-side)/2,side,side,0,0,512,512);
+    src.close();
+    return canvas.toDataURL('image/jpeg',.87);
+  }
+
+  window.openScanSettings = function (cfg,base,save) {
+    if (document.getElementById('scan-dialog')) return;
+    const api=window.ScanBoard;
+    const original=api.settings(cfg);
+    const draft=api.settings(cfg);
+    const modal=document.createElement('dialog');
+    modal.id='scan-dialog';
+    modal.setAttribute('aria-labelledby','scan-heading');
+    const $ = query => modal.querySelector(query);
+    const each = (selector,fn)=>modal.querySelectorAll(selector).forEach(fn);
+    const slider=(key,label,min,max)=>`<label class="field"><span class="sr">${label}<output class="end sub"></output></span><input data-key="${key}" type="range" aria-label="${label}" min="${min}" max="${max}"></label>`;
+    const channel=(key,title,contact,example)=>`<div class="dest"><label><input type="checkbox" data-channel="${key}">${title}</label>
+      <input data-key="${contact}" type="text" aria-label="${title} destination" placeholder="${example}" maxlength="${key==='guest'?48:32}" spellcheck="false">
+      <small data-hint="${key}"></small></div>`;
+    modal.innerHTML=`<style>${css}</style><form>
+      <header>
+        <svg class="si" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM11 12h4v3h3m0-4v2m-6 2v3h3m2 0h2"/></svg>
+        <div><h2 id="scan-heading">Scan now</h2><small>Message wall invitation</small></div>
+        <label class="end stoggle"><span id="scan-status"></span><input type="checkbox" data-key="showQr" role="switch" aria-label="Show invitation on message wall"></label>
+        <button class="sclose" type="button" data-close aria-label="Close Scan now">×</button>
+      </header>
+      <div class="sgrid">
+        <div class="left">
+          <div class="sr caption">Preview <span class="end">16 ∶ 9</span></div>
+          <div class="movie"><div class="artwork" inert></div></div>
+          <div class="timing">
+            <div class="sr"><strong>Display timing</strong>
+              <div class="segment end">
+                <button type="button" data-timing="always">Continuous</button>
+                <button type="button" data-timing="cycle">At intervals</button>
+              </div>
+            </div>
+            <div class="sr" id="scan-period">
+              <label class="sr">Invitation <input type="number" data-key="qrShowSeconds" min="5" max="120" required> sec</label>
+              <label class="sr end">Messages <input type="number" data-key="qrRestSeconds" min="5" max="300" required> sec</label>
+            </div>
+            <div class="shelp" id="scan-timing-hint">The invitation fills the wall until you switch it off.</div>
+          </div>
+        </div>
+        <div class="right">
+          <nav class="segment" aria-label="Invitation settings">
+            <button type="button" data-panel="design">Design</button>
+            <button type="button" data-panel="codes">QR codes</button>
+            <button type="button" data-panel="position">Position</button>
+          </nav>
+          <section class="tab" id="design">
+            <div class="theme">
+              <button type="button" data-theme="ivory"><i style="--tone:#f8f2e6"></i>Ivory</button>
+              <button type="button" data-theme="midnight"><i style="--tone:#141e31"></i>Midnight</button>
+              <button type="button" data-theme="sage"><i style="--tone:#193e34"></i>Sage</button>
+            </div>
+            <label class="field">Headline<input type="text" data-key="qrTitle" maxlength="36" placeholder="Scan to join"></label>
+            <label class="field">Invitation text<input type="text" data-key="qrSubtitle" maxlength="90" placeholder="Leave a message or share a selfie."></label>
+            <div class="field">Couple portrait
+              <div class="sr">
+                <button type="button" class="sbtn" id="pick-photo">Choose photo</button>
+                <button type="button" class="sub" id="use-photo"></button>
+                <button type="button" class="sub" id="remove-photo">Remove</button>
+              </div>
+              <input type="file" accept="image/*" hidden>
+              <small id="portrait-hint"></small>
+            </div>
+          </section>
+          <section class="tab" id="codes" hidden>
+            ${channel('guest','Guest app','qrSourceCode','main-qr')}
+            ${channel('whatsapp','WhatsApp','waNumber','Phone with country code')}
+            ${channel('telegram','Telegram','tgHandle','@BotUsername')}
+          </section>
+          <section class="tab" id="position" hidden>
+            ${slider('qrBoardScale','Size',65,125)}
+            ${slider('qrBoardX','Horizontal position',30,70)}
+            ${slider('qrBoardY','Vertical position',35,75)}
+            <div class="shelp">The invitation stays within the edges of the screen, including when you show several codes.</div>
+            <button type="button" class="sbtn" id="centre">Reset size and position</button>
+          </section>
+        </div>
+      </div>
+      <footer>
+        <div id="scan-tip" class="shelp" role="status"></div>
+        <button type="button" class="sbtn end" data-close>Cancel</button>
+        <button type="submit" class="sbtn primary">Apply changes</button>
+      </footer>
+    </form>`;
+    document.body.append(modal);
+    let tab='design',busy=false,reading=false;
+    const writeFields=()=>each('[data-key]',el=>{
+      const val=draft[el.dataset.key];
+      if(el.type==='checkbox') el.checked=val;
+      else el.value=val;
+    });
+    function patch() {
+      const change={};
+      for(const key of Object.keys(draft)) {
+        if(key==='qrItems') {
+          for(const k of ['guest','whatsapp','telegram']) if(original.qrItems[k]!==draft.qrItems[k]) {
+            change.qrItems=change.qrItems||{};
+            change.qrItems[k]=draft.qrItems[k];
+          }
+        } else if(draft[key]!==original[key]) change[key]=draft[key];
+      }
+      if (draft.showQr && Object.keys(change).length) change.qrStartedAt=Date.now();
+      return change;
+    }
+    function paint() {
+      const display={...cfg,...draft};
+      const valid=api.destinations({...display,qrItems:{}},base).map(x=>x.kind);
+      const selected=api.destinations(display,base);
+      const cycle=draft.qrRhythm==='cycle';
+      const noCodes=draft.showQr && !selected.length;
+      $('#scan-status').textContent=draft.showQr?'On':'Off';
+      $('#pick-photo').disabled=$('#use-photo').disabled=$('#remove-photo').disabled=reading;
+      $('#scan-period').hidden=!cycle;
+      each('#scan-period input',el=>el.disabled=!cycle);
+      $('#scan-timing-hint').hidden=cycle;
+      each('[data-panel]',el=>el.setAttribute('aria-pressed',el.dataset.panel===tab));
+      each('section',el=>el.hidden=el.id!==tab);
+      each('[data-theme]',el=>el.setAttribute('aria-pressed',el.dataset.theme===draft.qrStyle));
+      each('[data-timing]',el=>el.setAttribute('aria-pressed',el.dataset.timing===draft.qrRhythm));
+      each('input[type=range]',el=>el.parentElement.querySelector('output').value=el.value+'%');
+      each('[data-channel]',el=>{
+        const k=el.dataset.channel;
+        const off=cfg.channels?.[k]===false;
+        el.disabled=!valid.includes(k);
+        el.checked=!el.disabled && draft.qrItems[k];
+        const group=el.closest('.dest');
+        group.querySelector('input[type=text]').disabled=off;
+        group.querySelector('small').textContent=k==='guest'?'Source code for tracking guest visits.':off?'Enable this channel in Wall settings.':
+          el.disabled?(k==='whatsapp'?'Add the WhatsApp number to show its code.':'Add the Telegram username to show its code.'):'This destination is also used on the guest page.';
+      });
+      $('#use-photo').hidden=$('#remove-photo').hidden=!draft.lowerThirdPhoto;
+      $('#use-photo').textContent=draft.lowerThirdPhotoEnabled?'Use initials':'Use photo';
+      $('#portrait-hint').textContent=reading?'Preparing photo…':draft.lowerThirdPhotoEnabled && draft.lowerThirdPhoto?'Showing the couple’s photo.':'The seal uses the couple’s initials.';
+      const submit=$('.primary');
+      submit.textContent=busy?'Saving…':draft.showQr===original.showQr?'Apply changes':draft.showQr?'Show on wall':'Hide from wall';
+      submit.disabled=busy||reading||noCodes||!Object.keys(patch()).length;
+      $('#scan-tip').textContent=noCodes?'Select at least one available QR code.':'The Welcome screen keeps its own QR code.';
+      $('#scan-tip').classList.toggle('error',noCodes);
+      api.draw($('.artwork'),display,base);
+    }
+    function error(message) {
+      $('#scan-tip').textContent=message;
+      $('#scan-tip').classList.add('error');
+    }
+    each('[data-close]',el=>el.onclick=()=>{if(!busy) modal.close()});
+    each('[data-panel]',el=>el.onclick=()=>{tab=el.dataset.panel;paint()});
+    each('[data-theme]',el=>el.onclick=()=>{draft.qrStyle=el.dataset.theme;paint()});
+    each('[data-timing]',el=>el.onclick=()=>{draft.qrRhythm=el.dataset.timing;paint()});
+    each('[data-channel]',el=>el.onchange=()=>{draft.qrItems[el.dataset.channel]=el.checked;paint()});
+    each('[data-key]',el=>el.oninput=()=>{
+      const key=el.dataset.key;
+      if(key==='qrSourceCode') el.value=el.value.replace(/[^a-z0-9_-]/gi,'-');
+      draft[key]=el.type==='checkbox'?el.checked:el.type==='number'||el.type==='range'?Number(el.value):el.value;
+      paint();
+    });
+    $('#centre').onclick=()=>{
+      Object.assign(draft,{qrBoardScale:100,qrBoardX:50,qrBoardY:50});
+      writeFields();paint();
+    };
+    const picker=$('input[type=file]');
+    $('#pick-photo').onclick=()=>picker.click();
+    picker.onchange=async()=>{
+      if(!picker.files.length) return;
+      reading=true;paint();
+      try {
+        draft.lowerThirdPhoto=await portrait(picker.files[0]);
+        draft.lowerThirdPhotoEnabled=true;
+      } catch {
+        reading=false;paint();error('Could not open this image. Try JPEG or PNG.');return;
+      } finally { reading=false;picker.value=''; }
+      paint();
+    };
+    $('#use-photo').onclick=()=>{draft.lowerThirdPhotoEnabled=!draft.lowerThirdPhotoEnabled;paint()};
+    $('#remove-photo').onclick=()=>{draft.lowerThirdPhoto=null;draft.lowerThirdPhotoEnabled=false;paint()};
+    const observer=new ResizeObserver(()=>{
+      $('.artwork').style.transform='scale('+$('.movie').clientWidth/1920+')';
+    });
+    observer.observe($('.movie'));
+    modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+    modal.addEventListener('close',()=>{observer.disconnect();modal.remove()});
+    $('form').onsubmit=async event=>{
+      event.preventDefault();
+      if($('.primary').disabled) return;
+      const changes=patch();
+      const normalized=api.settings(draft);
+      for(const key of Object.keys(changes)) {
+        if(key!=='qrItems' && key in normalized) changes[key]=normalized[key];
+      }
+      busy=true;paint();
+      $('form').inert=true;
+      try { await save(changes); modal.close(); }
+      catch(err) { $('form').inert=false;busy=false;paint();error(err.message); }
+    };
+    writeFields();paint();modal.showModal();
+  };
+})();

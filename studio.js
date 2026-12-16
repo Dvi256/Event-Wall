@@ -6,8 +6,8 @@
  *
  * The control room tells its output window what to show through the browser itself,
  * so both have to be open in the same browser on the same computer.
- * This page never saves the wall's settings. It approves or removes notes, runs the
- * quiz and switches the big screen, all through functions the wall already has.
+ * The scan window patches only its own settings. Note moderation, the quiz
+ * and the programme keep their separate controls.
  */
 (function () {
   'use strict';
@@ -112,10 +112,10 @@
     return '';
   }
   function qrSrc(data) {
-    return 'https://api.qrserver.com/v1/create-qr-code/?size=640x640&qzone=2&color=0b1030&bgcolor=ffffff&data=' + encodeURIComponent(data);
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.scanCodeSvg(data));
   }
   function siteBase(state) { return ((state && state.baseUrl) || location.origin) + DIR; }
-  function guestUrl(state) { return withPin(siteBase(state) + 'quiz.html?view=home'); }
+  function guestUrl(state) { return window.guestQrUrl(withPin(siteBase(state) + 'quiz.html?view=home')); }
   function eventInfo(state) {
     var cfg = (state && state.cfg) || {};
     return {
@@ -169,7 +169,7 @@
       (info.date ? '<div class="w-date">' + esc(info.date) + '</div>' : '') +
       '<div class="w-rule"><i></i></div><div class="w-row">' +
       '<div class="w-qr"><img alt="QR code for guests" src="' + esc(qrSrc(url)) + '"></div>' +
-      '<div class="w-how"><b>Leave us a message</b><ol><li>Scan the code with your phone camera</li><li>Add your name</li>' +
+      '<div class="w-how"><b>Leave us a message</b><ol><li>Scan with your camera and tap the link</li><li>Add your name</li>' +
       '<li>Write a note, add a selfie, play the quiz</li></ol>' +
       '<div class="w-link">' + esc(url.replace(/^https?:\/\//, '')) + '</div></div></div></div>';
   }
@@ -587,6 +587,7 @@
             '<span class="grow"></span>' +
             '<div class="tbs">' +
               '<button type="button" class="tb guest" data-do="guest-win" title="Open the guest screen in a window of its own, for a tablet or a second display">' + icon('screen') + '<span>Guest screen</span></button>' +
+              '<button type="button" class="tb scan" id="b-scan" data-do="scan" aria-label="Scan now" aria-haspopup="dialog">' + icon('qr') + '<span class="scan-title">Scan now</span><i></i></button>' +
               '<span class="tb-split"><button type="button" class="tb output" id="b-output" data-do="output" title="Open the output window, for the LED screen or projector">' + icon('playback') + '<span>Output</span></button>' +
               '<button type="button" class="tb output more" data-menu="output" title="More for the output" aria-label="More for the output">' + icon('down', 'caret') + '</button></span>' +
               '<button type="button" class="tb export" data-menu="export" title="Save the notes, the guest list and the quiz results">' + icon('export') + '<span>Export</span>' + icon('down', 'caret') + '</button>' +
@@ -1116,6 +1117,9 @@
       text('conn-text', S.connected === null ? 'Connecting' : S.connected ? 'Connected' : 'Reconnecting');
       byId('sync').classList.toggle('on', open);
       byId('b-output').classList.toggle('lit', open);
+      var enabled = !!(S.wall && S.wall.cfg && S.wall.cfg.showQr);
+      byId('b-scan').classList.toggle('enabled', enabled);
+      byId('b-scan').title = 'Scan now · ' + (enabled ? (S.wall.cfg.qrRhythm === 'cycle' ? 'At intervals' : 'On') : 'Off') + ' · Message wall settings';
       var guestKey = app.querySelector('.tb.guest');
       if (guestKey) guestKey.classList.toggle('lit', guestOpen());
       byId('flag').classList.toggle('on', open);
@@ -1316,7 +1320,7 @@
       var local = /^https?:..(localhost|127[.]|.::1.)/i.test(url);
       floatEl('pop', 'pop:guest', anchor, '<h3>Guests join here</h3><p>One code for the sign-in, the notes and the quiz. It is also on the Welcome scene.</p>' +
         '<div class="qr"><img alt="QR code for guests" src="' + esc(qrSrc(url)) + '"></div><span class="url">' + esc(url) + '</span>' +
-        (local ? '<p>Phones cannot open this address. Connect this computer to the venue network first.</p>' : '') + linkKeys(url, 'Open the guest page'));
+        (local ? '<p>This is a computer-only address. Use Phone QR in the simulator for an online guest link.</p>' : '<p>Scan with Camera or Google Lens, then tap the link.</p>') + linkKeys(url, 'Open the guest page'));
     }
     function popLink(anchor, index) {
       var row = linkRows()[index];
@@ -1656,6 +1660,17 @@
       else if (act === 'area-add' || act === 'area-opt') openMenu(act, t, slot);
       else if (act === 'guest') popGuest(anchor);
       else if (act === 'guest-win') openGuest();
+      else if (act === 'scan') {
+        if (!S.wall || !S.wall.project) return toast('Wait for the wall to connect, then open Scan now.', true);
+        var projectId = S.wall.project.id;
+        window.openScanSettings(S.wall.cfg || {}, siteBase(S.wall), async function (patch) {
+          var state = await api('./api/scan-board', { projectId: projectId, patch: patch });
+          epoch += 1;
+          S.wall = state;
+          paintAll();
+          toast(!state.cfg.showQr ? 'Scan invitation off' : state.cfg.qrRhythm === 'cycle' ? 'Scan invitation set to repeat' : 'Scan invitation on');
+        });
+      }
       else if (act === 'dwin-close') closeDwin(d('kind'));
       else if (act === 'dwin-pop') popOut(d('kind'));
       else if (act === 'dwin-copy') { if (dwins[d('kind')]) copyText(new URL(dwins[d('kind')].url, location.href).href); }
@@ -1814,6 +1829,7 @@
     });
 
     document.addEventListener('keydown', function (ev) {
+      if (document.querySelector('#scan-dialog[open]')) return;
       if (ev.key === 'Escape') { closeFloat(); return; }
       if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat || S.view !== 'show') return;
       if (ev.key === 'F9') { ev.preventDefault(); approveNext(); return; }
