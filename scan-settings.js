@@ -2,14 +2,15 @@
 (function () {
   'use strict';
   const css = `
-    #scan-dialog { color-scheme:dark; width:min(988px,96vw); max-width:none; max-height:95vh; padding:0; overflow:auto; background:#1b1e24; color:#f3f4f7;
-      border:1px solid #464a52; border-radius:16px; box-shadow:0 32px 95px #000b; font:14px/1.4 var(--ui); --soft:#aeb5c0; --line:#343840; --gold:#efd196; }
+    #scan-dialog { color-scheme:dark; width:min(1140px,96vw); max-width:none; max-height:95vh; padding:0; overflow:auto; background:#1b1e24; color:#f3f4f7;
+      border:1px solid #464a52; border-radius:16px; box-shadow:0 32px 95px #000b; font:14px/1.4 var(--ui); --soft:#aeb5c0; --line:#343840;
+      --highlight:color-mix(in srgb,var(--tone) 65%,white); }
     #scan-dialog::backdrop { background:rgba(3,5,10,.72); backdrop-filter:blur(4px) }
     #scan-dialog [hidden] {display:none!important}
     #scan-dialog :is(button,label:has(input[type=checkbox]),input[type=range],select){cursor:pointer}
     #scan-dialog header,#scan-dialog footer,#scan-dialog .sr {display:flex;align-items:center;gap:12px}
     #scan-dialog header {border-bottom:1px solid var(--line);padding:14px 23px;background:#20242b}
-    #scan-dialog .si {width:34px;height:34px;background:#ead0a01c;color:var(--gold);padding:7px;border-radius:9px}
+    #scan-dialog .si {width:46px;height:46px;object-fit:contain}
     #scan-dialog h2 {font-size:18px;margin:0;letter-spacing:-.3px;font-weight:600}
     #scan-dialog small {font-size:12px;color:var(--soft);display:block}
     #scan-dialog .end {margin-left:auto}
@@ -20,12 +21,17 @@
     #scan-dialog .stoggle input:checked:before {left:20px}
     #scan-dialog .sclose {font-size:24px;line-height:1;color:#a7afbc;margin-left:8px;padding:4px 6px}
     #scan-dialog button:hover {filter:brightness(1.18)}
-    #scan-dialog .sgrid {display:grid;grid-template-columns:1.57fr 1fr}
+    #scan-dialog .sgrid {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(366px,1fr)}
     #scan-dialog .left {background:#14171c;padding:20px 22px;min-width:0}
     #scan-dialog .right {border-left:1px solid var(--line);padding:20px 22px;min-width:0}
     #scan-dialog .caption {color:var(--soft);font-size:11px;text-transform:uppercase;letter-spacing:1.45px;font-weight:600;margin-bottom:12px}
     #scan-dialog .movie {background:#101013;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;box-shadow:0 0 0 1px #ffffff20}
-    #scan-dialog .artwork {width:1920px;height:1080px;pointer-events:none;transform-origin:0 0;position:absolute;top:0;left:0}
+    #scan-dialog :is(.artwork,.thumbnail) {display:block;width:1920px;height:1080px;pointer-events:none;transform-origin:0 0;position:absolute;top:0;left:0}
+    #scan-dialog #expand-preview {display:flex;align-items:center;gap:7px;color:#e2e5ec;font-size:12px;font-weight:500;letter-spacing:0}
+    #scan-dialog #expand-preview svg {width:15px;height:15px}
+    #scan-dialog.expanded {width:min(96vw,calc((95vh - 98px) * 16 / 9 + 44px))}
+    #scan-dialog.expanded .sgrid {display:block}
+    #scan-dialog.expanded :is(header,.right,.timing,footer) {display:none}
     #scan-dialog .timing {margin-top:18px;display:flex;flex-direction:column;gap:12px}
     #scan-dialog .segment {display:flex;padding:3px;background:#101318;border-radius:8px;gap:3px}
     #scan-dialog .segment button {flex:1;padding:7px 10px;border-radius:6px;min-width:0;font-size:13px;color:#b9bfca;white-space:nowrap}
@@ -35,17 +41,17 @@
     #scan-dialog input:is([type=text],[type=number]) {background:#12151b;border-radius:7px;border:1px solid #414650;padding:8px 10px;min-width:0;width:100%;font-size:14px;font-weight:400}
     #scan-dialog input[type=number] {width:77px}
     #scan-dialog input[type=range] {margin:0;width:100%}
-    #scan-dialog input {accent-color:var(--gold)}
+    #scan-dialog input {accent-color:var(--highlight)}
     #scan-dialog .dest input[type=checkbox] {width:16px;height:16px;margin:0;cursor:pointer}
     #scan-dialog .dest {display:grid;gap:8px}
     #scan-dialog .dest label {display:flex;gap:8px;align-items:center}
-    #scan-dialog .theme {display:flex;gap:8px}
-    #scan-dialog .theme button {flex:1;display:grid;justify-items:center;gap:6px;font-size:12px;padding:10px 2px;border:1px solid #454953;border-radius:8px}
-    #scan-dialog .theme i {width:32px;height:22px;border:2px solid var(--tone);outline:1px solid #b49560;box-shadow:inset 0 0 0 1px #c2a36d;border-radius:3px;background:var(--tone)}
-    #scan-dialog .theme [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#ebc48a0d}
-    #scan-dialog .sub {font-weight:600;color:var(--gold)}
+    #scan-dialog .theme {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+    #scan-dialog .theme button {display:grid;gap:6px;font-size:12px;padding:4px 4px 6px;border:1px solid #454953;border-radius:9px}
+    #scan-dialog .mini {display:block;width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:5px}
+    #scan-dialog .theme [aria-pressed=true]{border-color:var(--highlight);color:var(--highlight);background:color-mix(in srgb,var(--tone) 9%,transparent);font-weight:600}
+    #scan-dialog .sub {font-weight:600;color:var(--highlight)}
     #scan-dialog .sbtn {border:1px solid #474d58;background:#2d323c;color:#eef0f5;padding:8px 15px;border-radius:8px;font-weight:500;white-space:nowrap;font-size:13px}
-    #scan-dialog .primary {background:var(--gold);color:#282018;border-color:transparent;font-weight:650}
+    #scan-dialog .primary {background:var(--highlight);color:#12151b;border-color:transparent;font-weight:650}
     #scan-dialog button:disabled {opacity:.5;cursor:default}
     #scan-dialog footer {padding:14px 22px;border-top:1px solid var(--line)}
     #scan-dialog .error {color:#ffad9e}
@@ -72,6 +78,8 @@
     const modal=document.createElement('dialog');
     modal.id='scan-dialog';
     modal.setAttribute('aria-labelledby','scan-heading');
+    const theme=window.WallTheme.resolve(cfg);
+    modal.style.setProperty('--tone',theme.accent);
     const $ = query => modal.querySelector(query);
     const each = (selector,fn)=>modal.querySelectorAll(selector).forEach(fn);
     const slider=(key,label,min,max)=>`<label class="field"><span class="sr">${label}<output class="end sub"></output></span><input data-key="${key}" type="range" aria-label="${label}" min="${min}" max="${max}"></label>`;
@@ -80,14 +88,19 @@
       <small data-hint="${key}"></small></div>`;
     modal.innerHTML=`<style>${css}</style><form>
       <header>
-        <svg class="si" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM11 12h4v3h3m0-4v2m-6 2v3h3m2 0h2"/></svg>
+        <img class="si" alt="">
         <div><h2 id="scan-heading">Scan now</h2><small>Message wall invitation</small></div>
         <label class="end stoggle"><span id="scan-status"></span><input type="checkbox" data-key="showQr" role="switch" aria-label="Show invitation on message wall"></label>
         <button class="sclose" type="button" data-close aria-label="Close Scan now">×</button>
       </header>
       <div class="sgrid">
         <div class="left">
-          <div class="sr caption">Preview <span class="end">16 ∶ 9</span></div>
+          <div class="sr caption">Preview <span>16 ∶ 9</span>
+            <button type="button" class="end" id="expand-preview" aria-expanded="false">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg>
+              <span>Enlarge preview</span>
+            </button>
+          </div>
           <div class="movie"><div class="artwork" inert></div></div>
           <div class="timing">
             <div class="sr"><strong>Display timing</strong>
@@ -110,10 +123,12 @@
             <button type="button" data-panel="position">Position</button>
           </nav>
           <section class="tab" id="design">
-            <div class="theme">
-              <button type="button" data-theme="ivory"><i style="--tone:#f8f2e6"></i>Ivory</button>
-              <button type="button" data-theme="midnight"><i style="--tone:#141e31"></i>Midnight</button>
-              <button type="button" data-theme="sage"><i style="--tone:#193e34"></i>Sage</button>
+            <div class="field">
+              <div class="sr">Layout <small class="end" id="wall-style"></small></div>
+              <div class="theme" role="group" aria-label="Invitation layout">
+                ${Object.entries(api.layouts).map(([id,name])=>`<button type="button" data-theme="${id}">
+                  <span class="mini" inert aria-hidden="true"><span class="thumbnail"></span></span>${name}</button>`).join('')}
+              </div>
             </div>
             <label class="field">Headline<input type="text" data-key="qrTitle" maxlength="36" placeholder="Scan to join"></label>
             <label class="field">Invitation text<input type="text" data-key="qrSubtitle" maxlength="90" placeholder="Leave a message or share a selfie."></label>
@@ -147,6 +162,10 @@
         <button type="submit" class="sbtn primary">Apply changes</button>
       </footer>
     </form>`;
+    const logo=window.WallTheme.logo(false);
+    if(logo) $('.si').src=logo;
+    else $('.si').hidden=true;
+    $('#wall-style').textContent=theme.label.replace(/^n8n /,'')+' · '+window.WallTheme.heading(cfg).label;
     document.body.append(modal);
     let tab='design',busy=false,reading=false;
     const writeFields=()=>each('[data-key]',el=>{
@@ -194,14 +213,17 @@
           el.disabled?(k==='whatsapp'?'Add the WhatsApp number to show its code.':'Add the Telegram username to show its code.'):'This destination is also used on the guest page.';
       });
       $('#use-photo').hidden=$('#remove-photo').hidden=!draft.lowerThirdPhoto;
-      $('#use-photo').textContent=draft.lowerThirdPhotoEnabled?'Use initials':'Use photo';
-      $('#portrait-hint').textContent=reading?'Preparing photo…':draft.lowerThirdPhotoEnabled && draft.lowerThirdPhoto?'Showing the couple’s photo.':'The seal uses the couple’s initials.';
+      $('#use-photo').textContent=draft.lowerThirdPhotoEnabled?'Hide photo':'Show photo';
+      $('#portrait-hint').textContent=reading?'Preparing photo…':draft.lowerThirdPhotoEnabled && draft.lowerThirdPhoto?'The portrait appears beside your logo.':'Add a photo beside the event logo.';
       const submit=$('.primary');
       submit.textContent=busy?'Saving…':draft.showQr===original.showQr?'Apply changes':draft.showQr?'Show on wall':'Hide from wall';
       submit.disabled=busy||reading||noCodes||!Object.keys(patch()).length;
       $('#scan-tip').textContent=noCodes?'Select at least one available QR code.':'The Welcome screen keeps its own QR code.';
       $('#scan-tip').classList.toggle('error',noCodes);
       api.draw($('.artwork'),display,base);
+      if(tab==='design') each('[data-theme]',button=>{
+        api.draw(button.querySelector('.thumbnail'),{...display,qrStyle:button.dataset.theme},base);
+      });
     }
     function error(message) {
       $('#scan-tip').textContent=message;
@@ -237,11 +259,22 @@
     };
     $('#use-photo').onclick=()=>{draft.lowerThirdPhotoEnabled=!draft.lowerThirdPhotoEnabled;paint()};
     $('#remove-photo').onclick=()=>{draft.lowerThirdPhoto=null;draft.lowerThirdPhotoEnabled=false;paint()};
-    const observer=new ResizeObserver(()=>{
-      $('.artwork').style.transform='scale('+$('.movie').clientWidth/1920+')';
+    const togglePreview=()=>{
+      const expanded=modal.classList.toggle('expanded');
+      $('#expand-preview').setAttribute('aria-expanded',expanded);
+      $('#expand-preview span').textContent=expanded?'Back to settings':'Enlarge preview';
+    };
+    $('#expand-preview').onclick=togglePreview;
+    const observer=new ResizeObserver(entries=>{
+      for(const {target,contentRect} of entries) {
+        target.firstElementChild.style.transform='scale('+contentRect.width/1920+')';
+      }
     });
-    observer.observe($('.movie'));
-    modal.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+    each('.movie,.mini',el=>observer.observe(el));
+    modal.addEventListener('cancel',e=>{
+      if(busy)e.preventDefault();
+      else if(modal.classList.contains('expanded')){e.preventDefault();togglePreview()}
+    });
     modal.addEventListener('close',()=>{observer.disconnect();modal.remove()});
     $('form').onsubmit=async event=>{
       event.preventDefault();
@@ -256,6 +289,6 @@
       try { await save(changes); modal.close(); }
       catch(err) { $('form').inert=false;busy=false;paint();error(err.message); }
     };
-    writeFields();paint();modal.showModal();
+    writeFields();modal.showModal();paint();
   };
 })();

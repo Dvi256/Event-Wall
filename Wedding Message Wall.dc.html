@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="./brand.js"></script>
+<script src="./brand.js?v=wall-theme-1"></script>
 <script>
 // Shown inside the control room, the settings take the control room's look.
 try { if (window.frameElement && window.frameElement.id === 'embed-frame') document.documentElement.classList.add('in-studio'); } catch (err) {}
 </script>
 <script src="./scan-code.js"></script>
-<script src="./scan-board.js"></script>
+<script src="./scan-board.js?v=wall-theme-1"></script>
 <script src="./guest-gate.js"></script>
 <script src="./support.js"></script>
 </head>
@@ -58,13 +58,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       background: radial-gradient(ellipse at 50% 48%, rgba(209,206,206,.025), transparent 68%);
     }
     .n8n-event-heading { font-family: 'Jost', sans-serif; }
-    .n8n-event-title {
-      font-family: 'Jost', sans-serif !important;
-      font-style: normal !important;
-      font-weight: 400 !important;
-      letter-spacing: 0 !important;
-      color: #f5f3f7 !important;
-    }
+    .n8n-event-title { letter-spacing: 0; }
     .n8n-event-date {
       color: #8f8998 !important;
       letter-spacing: .22em !important;
@@ -1152,11 +1146,11 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     <div class="n8n-event-heading" style="position:absolute;top:{{ headTop }}px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:{{ headGap }}px;z-index:5">
       <div class="n8n-event-date" style="font-size:{{ eyebrowSize }}px;letter-spacing:.22em;text-transform:uppercase;color:#8f8998;font-weight:400">{{ cfgDate }}</div>
       <div style="display:flex;align-items:center;gap:22px">
-        <div style="width:72px;height:1px;background:linear-gradient(90deg,transparent,#fd8925)"></div>
-        <div style="width:10px;height:10px;border-radius:50%;background:#fd8925;box-shadow:0 0 14px rgba(253,137,37,.5)"></div>
-        <div class="n8n-event-title" style="font-family:{{ titleFont }};font-style:{{ titleStyle }};font-weight:{{ titleWeight }};font-size:{{ titleSize }}px;line-height:1.05;color:#f5f3f7;white-space:nowrap">{{ cfgNames }}</div>
-        <div style="width:10px;height:10px;border-radius:50%;background:#ff0c00;box-shadow:0 0 14px rgba(255,12,0,.48)"></div>
-        <div style="width:72px;height:1px;background:linear-gradient(90deg,#ff0c00,transparent)"></div>
+        <div style="width:72px;height:1px;background:linear-gradient(90deg,transparent,{{ accentStart }})"></div>
+        <div style="width:10px;height:10px;border-radius:50%;background:{{ accentStart }};box-shadow:0 0 14px {{ accentStart }}80"></div>
+        <div class="n8n-event-title" style="font-family:{{ titleFont }};font-style:{{ titleStyle }};font-weight:{{ titleWeight }};font-size:{{ titleSize }}px;line-height:1.05;color:{{ titleColor }};white-space:nowrap">{{ cfgNames }}</div>
+        <div style="width:10px;height:10px;border-radius:50%;background:{{ accentEnd }};box-shadow:0 0 14px {{ accentEnd }}80"></div>
+        <div style="width:72px;height:1px;background:linear-gradient(90deg,{{ accentEnd }},transparent)"></div>
       </div>
       <sc-if value="{{ showWelcome }}" hint-placeholder-val="{{ true }}">
         <div class="n8n-event-welcome" style="font-family:'Jost',sans-serif;font-style:normal;font-size:19px;letter-spacing:0;font-weight:400;color:#a9a5ad">{{ cfgWelcome }}</div>
@@ -2099,16 +2093,16 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
           <div style="display:flex;flex-direction:column;gap:10px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:12px">
             <div style="display:flex;align-items:center;gap:12px">
               <div style="position:relative;width:72px;height:72px;flex:none;border-radius:12px;overflow:hidden;background:linear-gradient(145deg,#fffdf6,#efe4c9);box-shadow:inset 0 0 0 1px rgba(160,127,58,.22)">
-                <sc-if value="{{ hasLowerThirdPhoto }}" hint-placeholder-val="">
+                <sc-if value="{{ showLowerThirdPhoto }}" hint-placeholder-val="">
                   <img src="{{ lowerThirdPhoto }}" alt="Couple portrait" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
                 </sc-if>
-                <sc-if value="{{ noLowerThirdPhoto }}" hint-placeholder-val="{{ true }}">
-                  <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:26px;color:#6c5626">{{ monogramShort }}</div>
+                <sc-if value="{{ showScanLogo }}" hint-placeholder-val="{{ true }}">
+                  <img src="{{ scanLogo }}" alt="Event logo" style="position:absolute;inset:0;width:100%;height:100%;padding:7px;box-sizing:border-box;object-fit:contain">
                 </sc-if>
               </div>
               <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
                 <span style="font-size:14.5px;color:#3a3226">Couple image on scan board</span>
-                <span style="font-size:12.5px;color:#8a7d63">Use initials or a bride &amp; groom profile photo</span>
+                <span style="font-size:12.5px;color:#8a7d63">Show the event logo on its own or add a couple portrait.</span>
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -2300,12 +2294,7 @@ class Component extends DCLogic {
     festive: { label: 'Festive', inks: [ { name: 'Navy', hex: '#1b2a4a' }, { name: 'Plum', hex: '#5d3a56' }, { name: 'Forest', hex: '#2c5240' }, { name: 'Rose', hex: '#b34a68' }, { name: 'Gold', hex: '#96702a' } ] }
   };
 
-  THEMES = {
-    midnight: { label: 'n8n Midnight', sw: 'linear-gradient(135deg,#0e0918 0%,#21172f 58%,#ff3f0d 100%)', stage: 'radial-gradient(1200px 760px at 78% 34%, rgba(255,45,0,.12) 0%, transparent 48%),radial-gradient(960px 620px at 18% 72%, rgba(92,53,124,.14) 0%, transparent 56%),#0e0918', accent: '#ff5c20', title: '#f5f3f7', sub: '#8f8998', frame: 'rgba(255,92,32,.42)', dot: 'rgba(209,206,206,.26)', shadow: '0 36px 76px rgba(5,2,10,.68)', chromeBg: 'rgba(23,16,32,.88)', chromeFg: '#d1cece', chromeBorder: 'rgba(209,206,206,.18)', sweep: 'rgba(255,45,0,.075)' },
-    evergreen:{ label: 'Evergreen', sw: '#24332a', stage: 'radial-gradient(1500px 850px at 50% 10%, #2d3d33 0%, #1b2620 55%, #121a15 100%)', accent: '#cfb27a', title: '#f2eee1', sub: '#94a89a', frame: 'rgba(207,178,122,.5)', dot: 'rgba(242,238,225,.28)', shadow: '0 34px 70px rgba(5,9,7,.55)', chromeBg: 'rgba(22,30,25,.72)', chromeFg: '#d3ddd5', chromeBorder: 'rgba(207,178,122,.35)', sweep: 'rgba(207,178,122,.07)' },
-    mulberry: { label: 'Mulberry',  sw: '#3a2833', stage: 'radial-gradient(1500px 850px at 50% 10%, #43303c 0%, #281b23 55%, #191016 100%)', accent: '#dcaab6', title: '#f6ecef', sub: '#ab93a0', frame: 'rgba(220,170,182,.5)', dot: 'rgba(246,236,239,.28)', shadow: '0 34px 70px rgba(9,4,7,.55)', chromeBg: 'rgba(30,20,27,.72)', chromeFg: '#e0d0d7', chromeBorder: 'rgba(220,170,182,.35)', sweep: 'rgba(220,170,182,.06)' },
-    ivory:    { label: 'Ivory',     sw: '#efe7d3', stage: 'radial-gradient(1500px 850px at 50% 8%, #fdfaf2 0%, #f3ecdc 60%, #eae1cc 100%)', accent: '#a07f3a', title: '#3d3425', sub: '#8a7d63', frame: 'rgba(160,127,58,.45)', dot: 'rgba(61,52,37,.22)', shadow: '0 26px 55px rgba(120,95,55,.28)', chromeBg: 'rgba(255,253,246,.8)', chromeFg: '#5f5340', chromeBorder: 'rgba(160,127,58,.4)', sweep: 'rgba(160,127,58,.06)' }
-  };
+  THEMES = window.WallTheme.presets;
 
   TYPEFONTS = [
     { label: 'Casual',  css: "'Caveat', cursive", style: 'normal' },
@@ -2346,7 +2335,7 @@ class Component extends DCLogic {
     channels: { pen: true, type: true, whatsapp: true, telegram: true },
     waNumber: '',
     tgHandle: '',
-    customTheme: { bg: '#0e0918', glow: '#21172f', accent: '#ff5c20', title: '#f5f3f7', sub: '#8f8998' },
+    customTheme: { ...window.WallTheme.defaults },
     lowerThirdPhoto: null,
     lowerThirdPhotoEnabled: false,
     cardBg: 'paper',
@@ -2415,41 +2404,6 @@ class Component extends DCLogic {
 
   selfieCropPosition(crop) {
     return crop.x + '% ' + crop.y + '%';
-  }
-
-  cleanHex(value, fallback) {
-    return /^#[0-9a-f]{6}$/i.test(value || '') ? value : fallback;
-  }
-
-  customPalette(cfg) {
-    const raw = { ...this.DEFAULT_CFG.customTheme, ...((cfg && cfg.customTheme) || {}) };
-    return {
-      bg: this.cleanHex(raw.bg, this.DEFAULT_CFG.customTheme.bg),
-      glow: this.cleanHex(raw.glow, this.DEFAULT_CFG.customTheme.glow),
-      accent: this.cleanHex(raw.accent, this.DEFAULT_CFG.customTheme.accent),
-      title: this.cleanHex(raw.title, this.DEFAULT_CFG.customTheme.title),
-      sub: this.cleanHex(raw.sub, this.DEFAULT_CFG.customTheme.sub)
-    };
-  }
-
-  themeFor(cfg) {
-    if (cfg.theme !== 'custom') return this.THEMES[cfg.theme] || this.THEMES.midnight;
-    const c = this.customPalette(cfg);
-    return {
-      label: 'Custom',
-      sw: `linear-gradient(135deg, ${c.bg} 0%, ${c.glow} 54%, ${c.accent} 100%)`,
-      stage: `radial-gradient(1500px 850px at 50% 10%, ${c.glow} 0%, ${c.bg} 58%, ${c.bg} 100%)`,
-      accent: c.accent,
-      title: c.title,
-      sub: c.sub,
-      frame: c.accent + '80',
-      dot: c.title + '38',
-      shadow: '0 34px 70px rgba(4,6,9,.55)',
-      chromeBg: c.bg + 'cc',
-      chromeFg: c.title,
-      chromeBorder: c.accent + '66',
-      sweep: c.accent + '14'
-    };
   }
 
   initState() {
@@ -3727,7 +3681,7 @@ class Component extends DCLogic {
     if (!/^#[0-9a-f]{6}$/i.test(value)) return;
     this.setCfg({
       theme: 'custom',
-      customTheme: { ...this.customPalette(this.state.cfg), [key]: value }
+      customTheme: { ...window.WallTheme.customPalette(this.state.cfg), [key]: value }
     });
   };
   toggleModeration = () => this.setCfg({ moderation: !this.state.cfg.moderation });
@@ -3767,7 +3721,7 @@ class Component extends DCLogic {
     const current = this.state.cfg.qrRhythm || this.DEFAULT_CFG.qrRhythm;
     this.setQrRhythm(current === 'cycle' ? 'always' : 'cycle');
   };
-  useLowerThirdInitials = () => this.setCfg({ lowerThirdPhotoEnabled: false });
+  useScanLogo = () => this.setCfg({ lowerThirdPhotoEnabled: false });
   useLowerThirdPhoto = () => {
     if (this.state.cfg.lowerThirdPhoto) this.setCfg({ lowerThirdPhotoEnabled: true });
     else this.pickLowerThirdPhoto();
@@ -4202,7 +4156,8 @@ class Component extends DCLogic {
     const s = this.state;
     const cfg = s.cfg;
     const hostMode = !s.guestMode && !s.ledMode;
-    const theme = this.themeFor(cfg);
+    const theme = window.WallTheme.resolve(cfg);
+    const heading = window.WallTheme.heading(cfg);
     const live = this.liveMsgs();
     const pending = s.messages.filter(m => m.status === 'pending');
     const randomBeat = Number.isFinite(s.randomBeat) ? s.randomBeat : this.randomBeatFor(cfg);
@@ -4352,7 +4307,7 @@ class Component extends DCLogic {
     const guestTypeTop = ruledTypePaper ? 31 : 28;
     const editorTypeTop = ruledTypePaper ? 31 : 34;
     const typeCounterBg = ruledTypePaper ? 'rgba(255,253,246,.78)' : 'rgba(255,255,255,.46)';
-    const customColors = this.customPalette(cfg);
+    const customColors = window.WallTheme.customPalette(cfg);
     const customThemePreview = `linear-gradient(90deg, ${customColors.bg} 0 34%, ${customColors.glow} 34% 60%, ${customColors.accent} 60% 78%, ${customColors.title} 78% 100%)`;
     const customColorRows = [
       { key: 'bg', label: 'Background', value: customColors.bg, onInput: (e) => this.onCustomColor('bg', e) },
@@ -4392,7 +4347,7 @@ class Component extends DCLogic {
     const hasLowerThirdPhoto = !!lowerThirdPhoto;
     const showLowerThirdPhoto = hasLowerThirdPhoto && !!cfg.lowerThirdPhotoEnabled;
     const lowerThirdImagePills = [
-      pill('Initials', !showLowerThirdPhoto, this.useLowerThirdInitials),
+      pill('Logo only', !showLowerThirdPhoto, this.useScanLogo),
       {
         label: 'Photo',
         bg: showLowerThirdPhoto ? '#a07f3a' : 'transparent',
@@ -4612,6 +4567,7 @@ class Component extends DCLogic {
       stageScale: Math.min(s.vw / 1920, s.vh / 1080),
       stageBg: this.stageBgFor(cfg, theme, s),
       accent: theme.accent,
+      accentStart: theme.start || theme.accent, accentEnd: theme.end || theme.accent,
       tipGlow: theme.accent + '88',
       titleColor: theme.title,
       subColor: theme.sub,
@@ -4620,15 +4576,16 @@ class Component extends DCLogic {
       gearOpacity: s.ledMode ? 0 : 0.92,
       sweepC: theme.sweep,
       monogram, monogramShort,
-      lowerThirdPhoto, hasLowerThirdPhoto, noLowerThirdPhoto: !hasLowerThirdPhoto,
+      lowerThirdPhoto, hasLowerThirdPhoto, showLowerThirdPhoto,
+      scanLogo: window.WallTheme.logo(true), showScanLogo: !showLowerThirdPhoto && !!window.WallTheme.logo(true),
       particles,
 
       // heading
       cfgNames: cfg.names, cfgDate: cfg.date, cfgWelcome: cfg.welcome,
       showWelcome: !!cfg.welcome && !gridMode,
-      titleFont: cfg.headingFont === 'script' ? "'Dancing Script', cursive" : "'Jost', sans-serif",
+      titleFont: heading.family,
       titleStyle: 'normal',
-      titleWeight: cfg.headingFont === 'script' ? 600 : 400,
+      titleWeight: heading.weight,
       titleSize: gridMode ? 58 : 88,
       eyebrowSize: gridMode ? 17 : 21,
       headTop: gridMode ? 30 : 58,
@@ -4806,7 +4763,7 @@ class Component extends DCLogic {
         })),
         {
           label: 'Custom',
-          sw: this.themeFor({ ...cfg, theme: 'custom' }).sw,
+          sw: window.WallTheme.resolve({ ...cfg, theme: 'custom' }).sw,
           ring: cfg.theme === 'custom' ? '#ff5c20' : '#4a4257',
           onPick: () => this.setCfg({ theme: 'custom' })
         }
