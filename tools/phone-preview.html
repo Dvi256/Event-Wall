@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone preview · Event Wall</title>
+<link rel="icon" href="/logo/icon.svg">
+<script src="/scan-code.js"></script>
+<style>
+  * { box-sizing:border-box }
+  :root { font:15px/1.45 "Segoe UI",system-ui,sans-serif; color:#192639; --blue:#2254ce; --line:#d7dfe9 }
+  body { margin:0; background-color:#eef2f7; background-image:radial-gradient(#d8e0ea .85px,transparent .95px); background-size:18px 18px }
+  header { display:flex; align-items:center; gap:12px; background:white; border-bottom:1px solid var(--line); height:64px; padding-inline:clamp(16px,4vw,58px) }
+  header img { width:34px; border-radius:9px }
+  header b { font-size:18px; letter-spacing:-.5px }
+  header span { color:#55647a; border-left:1px solid var(--line); padding-left:14px; margin-left:5px }
+  button,select { font:inherit; color:inherit; cursor:pointer; background:white; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-weight:500 }
+  button:hover,select:hover { background:#f4f7fc; border-color:#a3b2c8 }
+  :focus-visible { outline:3px solid #5f94ff; outline-offset:2px }
+  svg { width:20px; height:20px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+  button { display:flex; align-items:center; justify-content:center; gap:8px }
+  #reset { margin-left:auto; padding:7px 13px; font-size:14px }
+  #reset svg { width:16px }
+  main { min-height:calc(100dvh - 64px); display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:clamp(30px,6vw,102px); padding:26px 16px 32px }
+  aside { background:white; border:1px solid #d9e0eb; padding:28px; width:min(366px,100%); border-radius:21px; box-shadow:0 10px 40px #28334f0c,0 1px 2px #16274407 }
+  .eyebrow { display:flex; align-items:center; gap:8px; text-transform:uppercase; font-size:11px; font-weight:700; letter-spacing:1.35px; color:#27725a }
+  .eyebrow:before { content:""; background:#149965; height:8px; width:8px; border-radius:50%; box-shadow:0 0 0 3px #e0f6ed }
+  h1 { font-size:29px; font-weight:650; line-height:1.15; letter-spacing:-1px; margin:10px 0 }
+  p { color:#526078; margin:0; font-size:14px }
+  .section { padding-top:20px; margin-top:21px; border-top:1px solid #e1e6ed }
+  .label,label { display:block; font-weight:600; font-size:14px }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px }
+  .row+.row { margin-top:14px }
+  #jump { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px }
+  #jump button { justify-content:flex-start; padding:11px 13px; font-size:14px }
+  #jump svg { color:#62718a }
+  #jump [aria-pressed=true] { border-color:#a9c2ff; color:var(--blue); background:#edf3ff }
+  #jump [aria-pressed=true] svg { color:inherit }
+  #signin { background:none; color:var(--blue); font-size:14px; border:0; padding:1px 0 }
+  #signin:hover { text-decoration:underline }
+  select { padding:8px 6px; font-size:14px; width:150px }
+  .switch { position:relative; appearance:none; border:0; background:#aeb9c9; width:40px; height:23px; border-radius:14px; margin:0; cursor:pointer }
+  .switch:checked { background:var(--blue) }
+  .switch:before { content:""; position:absolute; top:3px; left:3px; background:#fff; width:17px; height:17px; border-radius:50%; box-shadow:0 1px 3px #0003 }
+  .switch:checked:before { left:20px }
+  #check { margin-top:18px; padding:14px; border-radius:12px; display:flex; align-items:flex-start; gap:10px; color:#165f47; background:#e9f7f1 }
+  #check[data-state="covered"] { color:#91361c; background:#fff0e9 }
+  #check[data-state="busy"] { color:#475b75; background:#eff3fa }
+  #check strong { font-weight:600; font-size:14px; display:block }
+  #check small { display:block; margin-top:3px; font-size:13px; line-height:1.45 }
+  #check svg { margin-top:1px }
+  #device { position:relative; flex:none }
+  #case { position:absolute; transform-origin:top left; background:#0a0b0e; border:2px solid #555a63; padding:8px; border-radius:42px; box-shadow:0 0 0 1px #0b0d11,0 32px 52px -16px #15213850,0 8px 16px #16233426,inset 0 0 0 1px #858999 }
+  #case:before,#case:after { position:absolute; content:""; right:-5px; background:#343840; border-radius:0 3px 3px 0; width:3px; top:18%; height:12% }
+  #case:after { top:34%; height:7% }
+  #screen { overflow:hidden; position:relative; border-radius:32px; background:#0b1030; color:#fff; font-family:Arial,sans-serif }
+  .status { height:28px; background:#1e2026; display:flex; align-items:center; gap:6px; padding:2px 20px 0; font-size:12px; font-weight:600 }
+  .status time { margin-right:auto }
+  .status:after { content:""; position:absolute; width:12px; height:12px; border-radius:50%; background:#050609; box-shadow:inset 0 0 0 2px black; left:calc(50% - 6px); top:8px }
+  .status svg { width:15px; height:15px; stroke-width:2.4 }
+  .status .battery { width:20px }
+  .browser { display:flex; align-items:center; height:46px; padding:5px 12px 7px; gap:12px; background:#1e2026 }
+  .browser span { font-size:13px; line-height:34px; padding:0 13px; flex:1; display:flex; gap:8px; align-items:center; background:#34373e; border-radius:20px }
+  .browser span svg { width:16px }
+  .browser button,.system button { color:inherit; border:0; background:none; padding:0 }
+  #viewport { overflow:hidden; position:relative }
+  iframe { display:block; border:none; transform-origin:top left; background:#0b1030 }
+  .system { background:#08090ced; display:flex; align-items:stretch; position:absolute; bottom:0; left:0; right:0; padding:0 8% }
+  .system button { flex:1 }
+  .system button:active { background:#ffffff22 }
+  .system svg { width:19px; height:19px; stroke-width:2.15 }
+  .gesture .system button:not(#home),.gesture #home svg { display:none }
+  .gesture #home:after { content:""; width:106px; height:4px; border-radius:8px; background:white }
+  .iphone .status:after { width:78px; height:17px; top:5px; left:calc(50% - 39px); border-radius:16px }
+  .iphone.gesture #home:after { width:35%; height:5px }
+  .classic .status:after { display:none }
+  .classic .system { display:none }
+  .classic#screen { border-radius:15px }
+  #size { width:100%; margin-top:7px; font-weight:600 }
+  #rotate { border:none; color:var(--blue); padding:0 2px; font-size:13px }
+  #rotate svg { width:16px; height:16px }
+  #dimensions { margin:5px 0 14px; color:#596980; font-size:12.5px; font-variant-numeric:tabular-nums }
+  #custom { display:flex; gap:12px; margin-top:10px }
+  #custom label { flex:1; font-size:13px }
+  #custom input { display:block; width:100%; font:inherit; border:1px solid var(--line); border-radius:8px; margin-top:4px; padding:7px }
+  #jump button[data-page="selfie"] { grid-column:1/-1; background:#f4f7fc; justify-content:center }
+  #jump button[data-page="selfie"][aria-pressed=true] { background:#edf3ff }
+  .section { margin-top:17px; padding-top:16px }
+  .row+.row { margin-top:12px }
+  #jump button { padding-block:9px }
+  @media(min-width:791px) and (max-height:890px) {
+    aside { padding:19px 24px }
+    h1 { margin:5px 0; font-size:25px }
+    .section { margin-top:12px; padding-top:10px }
+    .row+.row { margin-top:9px }
+    #jump { margin-top:8px }
+    #jump button { padding-block:7px }
+    #check { margin-top:14px; padding:10px }
+    #dimensions { margin-bottom:8px }
+  }
+  #shelf { position:absolute; inset:28px 0 0; background:linear-gradient(145deg,#193555,#294766 55%,#192737); display:grid; justify-items:center; align-content:center; gap:16px }
+  #shelf img { width:62px; height:62px; border-radius:15px }
+  [hidden] { display:none !important }
+  #keyboard { position:absolute; left:0; right:0; background:#22262f; padding:12px 4px; display:grid; gap:7px }
+  #keyboard div { display:flex; gap:4px; justify-content:center }
+  #keyboard button { background:#414753; color:white; border:0; flex:1; padding:0; border-radius:6px; font-size:18px; max-width:10% }
+  #keyboard button[data-key="Space"] { flex:5; max-width:none; font-size:13px }
+  #keyboard button[data-key="Done"] { background:#b7d4ff; color:#18335f; font-size:13px; max-width:none; flex:1.5 }
+  #keyboard button:active { background:#687386 }
+  @media(max-width:790px) { main { flex-direction:column } aside { padding:22px } header span { display:none } }
+  /* One shared test session, with an independently sized desktop and phone. */
+  #desk, #phoneHead, #model, #shortcuts, #feedback, #dismiss, #expand, #wallToggle { display:none }
+  #holder { display:grid; place-items:center; min-height:0 }
+  #mode { font-size:14px; font-weight:500; color:var(--blue); text-decoration:none }
+  body.split {
+    --rail:clamp(286px,31vw,464px); --seam:#313743; --accent:#90baff;
+    display:grid; grid-template-columns:minmax(0,1fr) var(--rail);
+    grid-template-rows:54px minmax(0,1fr); height:100dvh; min-height:410px;
+    color:#eef2fb; background:#11141b;
+  }
+  .split header, .split #phoneHead {
+    display:flex; align-items:center; gap:10px; height:auto; min-width:0; padding:0 15px;
+    background:#191d25; border-bottom:1px solid var(--seam);
+  }
+  .split header img { width:27px }
+  .split header b, #phoneHead b { font-weight:600; font-size:15px; letter-spacing:-.2px; white-space:nowrap }
+  .split header span {
+    display:flex; align-items:center; gap:6px; line-height:1; white-space:nowrap;
+    padding:6px 9px; border:1px solid #244e41; border-radius:20px; background:#16332c; color:#81e6bb; font-size:12px;
+  }
+  .split header span:before { content:""; border-radius:50%; width:6px; height:6px; background:#56d8a3 }
+  .split #expand, .split #reset, .split #wallToggle, #phoneHead button, #model button {
+    display:flex; height:31px; padding:0 9px; font-size:12px; gap:6px;
+    color:#d3d9e5; background:#232934; border:1px solid #38404e; border-radius:7px;
+  }
+  .split header button:hover, #phoneHead button:hover, #model button:hover { background:#363f50 }
+  .split #expand svg, #phoneHead button svg, #wallToggle svg { width:16px }
+  #phoneCode { margin-left:auto; padding:7px 10px; font-size:14px }
+  #phoneCode svg { width:16px }
+  .split #phoneCode { height:31px; padding:0 9px; font-size:12px; gap:6px; border-radius:7px; color:#f4d7a8; background:#382f22; border-color:#655339 }
+  .split #phoneCode.online { background:#efd196; color:#272119 }
+  #phoneCode + #wallToggle { margin-left:0 }
+  #qrPanel { width:min(394px,95vw); max-height:94dvh; overflow:auto; padding:22px; color:#222d3f; background:#fff; border:1px solid #dfe5ee; border-radius:18px; box-shadow:0 22px 80px #0006 }
+  #qrPanel::backdrop { background:#060d1b9c; backdrop-filter:blur(3px) }
+  #qrPanel h2 { margin:0 0 4px; font-size:21px; letter-spacing:-.5px }
+  #qrPanel .qrClose { float:right; padding:1px 9px; font-size:19px; border-radius:50%; border:0 }
+  #qrPanel nav { display:flex; margin-top:16px; padding:4px; border-radius:10px; background:#edf0f5 }
+  #qrPanel nav button { flex:1; padding:7px; background:transparent; border:none; font-size:14px }
+  #qrPanel nav button[aria-pressed=true] { color:#173a8e; background:#fff; box-shadow:0 1px 5px #15284b1c; border-radius:7px }
+  #publicLink { display:block; text-align:center; font-size:13px; color:#2453b4; overflow-wrap:anywhere }
+  #publicLink svg { width:min(100%,37dvh,302px); height:auto; margin:auto; display:block; fill:initial; stroke:none }
+  #qrPanel .note { padding:12px; margin-top:16px; border-radius:10px; background:#fbf4e4; font-size:13px; color:#72511e }
+  #qrMode { display:block; text-align:center; margin-top:14px; padding:10px; border-radius:9px; color:white; background:#1c2a43; font-weight:500; font-size:14px; text-decoration:none }
+  #qrPanel small { display:block; color:#5b6881; margin-top:8px; text-align:center }
+  .split #wallToggle[aria-pressed=true] { background:#273d5f; border-color:#38567c; color:#b0d3ff }
+  .split #reset { margin-left:0 }
+  .split #phoneHead { border-left:1px solid var(--seam) }
+  #phoneHead>svg { color:var(--accent); width:18px }
+  #phoneHead button { margin-left:auto }
+  .split #desk { display:block; position:relative; overflow:hidden; background:#101010 }
+  #studio, #wall { position:absolute; top:0; left:0 }
+  #wallOutput { position:absolute; inset:auto 0 0; background:black; overflow:hidden }
+  #wallOutput b {
+    display:flex; align-items:center; gap:7px; background:#1a1e26; height:30px; padding-inline:12px;
+    border-block:1px solid var(--seam); font-size:12px; font-weight:500; color:#d0d9e5;
+  }
+  #wallOutput svg { width:15px }
+  #wall { width:1280px; height:720px; top:30px }
+  .split main {
+    min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto auto;
+    gap:12px; padding:12px 14px 15px; justify-content:stretch; align-items:stretch;
+    border-left:1px solid var(--seam); background:radial-gradient(#ffffff0e .8px,transparent 1px) 0 0 / 15px 15px, #10141c;
+  }
+  .split #model { display:flex; align-items:center; gap:8px; justify-content:space-between; font-size:13px }
+  #model>div { min-width:0 }
+  #modelName { display:block; font-weight:600; text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+  #modelSize { font-size:11.5px; color:#a2aec1 }
+  #model button { color:var(--accent); background:transparent }
+  .split #case { box-shadow:0 0 0 1px #000,0 10px 28px #0008,inset 0 0 0 1px #888f9f }
+  .split #shortcuts, .split #feedback { display:block }
+  .split #jump { display:flex; gap:2px; margin:0; padding:4px; background:#1c222e; border:1px solid var(--seam); border-radius:12px }
+  .split #jump button {
+    flex:1; min-width:0; background:none; color:#adb9cd; font-size:11px;
+    border-radius:8px; flex-direction:column; border:0; gap:4px; padding:8px 0; justify-content:center;
+  }
+  .split #jump button:hover { background:#ffffff0c; color:white }
+  .split #jump button[aria-pressed=true] { background:#273d5f; color:#a8ceff }
+  .split #jump button svg { color:inherit; width:18px; height:18px }
+  .split #jump button[data-page="messages"] { flex:1.3 }
+  .split #check { background:#142e29; color:#82e0bd; margin:0; padding:10px; border-radius:10px; gap:8px }
+  .split #check strong { font-size:13px }
+  .split #check small { font-size:12px; color:#bdd4ce; margin:0 }
+  .split #check[data-state="covered"] { color:#ffba98; background:#42291f }
+  .split #check[data-state="busy"] { color:#bfd3f2; background:#202938 }
+  .split #check:not([data-state="ok"]) small { color:inherit }
+  .split aside {
+    position:fixed; inset:62px 12px auto auto; max-height:calc(100dvh - 75px); margin:0;
+    overflow:auto; color:#192639; width:min(352px,calc(100vw - 24px)); border-radius:16px;
+    padding:20px; box-shadow:0 16px 54px #0007;
+  }
+  .split aside h1 { font-size:22px; margin-top:0 }
+  .split aside .eyebrow, .split .screens .label { display:none }
+  .split aside .screens { display:flex; justify-content:space-between }
+  .split #dismiss { display:flex; float:right; padding:3px; border:0; color:#53647c }
+  .split #dimensions { font-size:12px }
+  .split.expanded { --rail:0px }
+  .split.expanded #phoneHead, .split.expanded main { display:none }
+  .split.expanded #desk { grid-row:2; grid-column:1 }
+  @media(max-height:820px) {
+    .split main { gap:7px; padding:7px 12px 10px }
+    .split #jump button { padding:5px 0; gap:2px }
+    .split #check { padding:7px 10px }
+  }
+  @media(max-height:640px) {
+    .split #jump button svg, .split #check strong, .split #modelSize { display:none }
+    .split #check { align-items:center }
+  }
+  @media(max-width:865px) {
+    .split header span { display:none }
+    body.split { --rail:clamp(236px,35vw,286px) }
+    .split main { padding-inline:9px }
+    .split header, .split #phoneHead { padding-inline:10px; gap:6px }
+    #phoneHead>svg { display:none }
+    body.split.expanded { --rail:0px }
+  }
+  @media(max-width:1000px) {
+    .split #wallToggle, .split #phoneCode { font-size:0; gap:0 }
+  }
+  @media(max-width:730px) {
+    .split #reset { font-size:0; gap:0 }
+  }
+  @media(max-width:630px) {
+    body.split { min-width:535px }
+    .split header img { display:none }
+    .split header { padding-inline:6px; gap:4px }
+    .split header b, #phoneHead b { font-size:13px }
+    .split #jump button { font-size:10px }
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="/logo/icon.svg" alt=""><b id="title">Event Wall</b><span id="modeLabel">Guest simulator</span>
+  <button id="phoneCode" popovertarget="qrPanel" title="Show a public guest QR code for a real phone"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h4v4h3M21 14v1M14 17v4h3m3 0h1"/></svg>Phone QR</button>
+  <button id="wallToggle" title="Show or hide the simulated message wall" aria-label="Wall preview" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>Wall preview</button>
+  <button id="reset" title="Clear the local test notes, photos and quiz answers" aria-label="Reset preview"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Reset preview</button>
+  <button id="expand" title="Expand desktop" aria-label="Expand desktop"><svg viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4"/></svg></button>
+  <a id="mode" href="/phone">Side by side</a>
+</header>
+<section id="qrPanel" popover="auto" aria-label="Online guest QR code">
+  <button class="qrClose" popovertarget="qrPanel" popovertargetaction="hide" aria-label="Close guest QR code">×</button>
+  <h2>Join from a real phone</h2>
+  <p>Scan with Camera or Google Lens, then tap the link that appears.</p>
+  <nav aria-label="Guest destination">
+    <button data-qr="home">Home</button><button data-qr="messages">Messages</button><button data-qr="quiz">Quiz</button>
+  </nav>
+  <a id="publicLink" target="_blank" rel="noopener"></a>
+  <div class="note">This code opens the <b>live event</b>. Anything guests submit there goes to the live event. The simulated phone stays local.</div>
+  <a id="qrMode"></a>
+  <small>Switching reloads the preview and clears unsent drafts.</small>
+</section>
+<div id="phoneHead">
+  <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg><b>Guest phone</b>
+  <button popovertarget="settings" aria-label="Phone settings"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg>Settings</button>
+</div>
+<section id="desk" aria-label="Desktop Control">
+  <iframe id="studio" title="Desktop Control"></iframe>
+  <div id="wallOutput" hidden>
+    <b><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>Message wall preview</b>
+    <iframe id="wall" title="Simulated message wall"></iframe>
+  </div>
+</section>
+<main>
+  <div id="model"><div><b id="modelName"></b><div id="modelSize"></div></div></div>
+  <div id="holder">
+  <section id="device" aria-label="Simulated guest phone">
+    <div id="case"><div id="screen">
+      <div class="status" aria-hidden="true"><time></time>
+        <svg viewBox="0 0 24 24"><path d="M3 8q9-8 18 0M6 12q6-6 12 0M9 16q3-3 6 0M12 20h0"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M3 20h17V3Z" fill="currentColor" stroke="none"/></svg>
+        <svg class="battery" viewBox="0 0 32 24"><rect x="1" y="5" width="26" height="14" rx="4"/><path d="M30 10v4M5 9h16v6H5Z" fill="currentColor"/></svg>
+      </div>
+      <div class="browser">
+        <button id="browserHome" aria-label="Guest home"><svg viewBox="0 0 24 24"><path d="M3 10l9-8 9 8v11h-6v-8H9v8H3Z"/></svg></button>
+        <span><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg>Event Wall</span>
+        <button id="reload" aria-label="Reload guest page"><svg viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 7M20 3v6h-6"/></svg></button>
+      </div>
+      <div id="viewport"><iframe id="app" title="Event Wall guest app"></iframe></div>
+      <div id="keyboard" hidden></div>
+      <div id="shelf" hidden><img src="/logo/icon.svg" alt=""><strong id="shelfTitle">Event Wall</strong><button id="resume">Return to Event Wall</button></div>
+      <nav class="system" aria-label="System navigation">
+        <button id="recent" aria-label="Recent apps"><svg viewBox="0 0 24 24"><path d="M5 4v16m7-16v16m7-16v16"/></svg></button>
+        <button id="home" aria-label="Phone home"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/></svg></button>
+        <button id="back" aria-label="Phone back"><svg viewBox="0 0 24 24"><path d="M15 3l-9 9 9 9"/></svg></button>
+      </nav>
+    </div></div>
+  </section>
+  </div>
+  <div id="shortcuts"></div>
+  <div id="feedback"></div>
+  <aside id="settings">
+    <button id="dismiss" popovertarget="settings" popovertargetaction="hide" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    <div class="eyebrow">Local simulation</div>
+    <h1>Guest phone preview</h1>
+    <p>Try a sample selfie without using your camera. Nothing goes to the live wall.</p>
+    <div class="section screens">
+      <div class="row"><div class="label">Guest screens</div><button id="signin">Try sign-in</button></div>
+      <div id="jump">
+        <button data-page="home"><svg viewBox="0 0 24 24"><path d="M3 10l9-8 9 8v11h-6v-8H9v8H3Z"/></svg>Home</button>
+        <button data-page="messages"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg>Messages</button>
+        <button data-page="photo"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M3 18l5-5 4 4 4-5 5 5"/></svg>Photo editor</button>
+        <button data-page="quiz"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.2c-1 .6-1.5 1-1.5 2.3M12 17h0"/></svg>Quiz</button>
+        <button data-page="selfie"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>Try attaching a selfie</button>
+      </div>
+    </div>
+    <div class="section">
+      <div class="row"><label for="size">Phone profile</label><button id="rotate" aria-label="Rotate phone"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M4 4a10 10 0 0 1 16 6M20 15v5h-5m5 0a10 10 0 0 1-16-6"/></svg>Rotate</button></div>
+      <select id="size">
+        <optgroup label="Android">
+          <option value="393x860" selected>TECNO Camon 50 Pro</option>
+          <option value="320x568">Small phone · 320 × 568</option>
+          <option value="360x640">Compact · 360 × 640</option>
+          <option value="360x800">Standard · 360 × 800</option>
+          <option value="393x852" data-bar="24">Tall · 393 × 852</option>
+          <option value="412x915" data-bar="24">Large · 412 × 915</option>
+          <option value="432x960">Extra large · 432 × 960</option>
+        </optgroup>
+        <optgroup label="iPhone">
+          <option value="375x667" data-bar="0">iPhone · Home button</option>
+          <option value="375x812" data-bar="34">iPhone · Mini</option>
+          <option value="390x844" data-bar="34">iPhone · Standard</option>
+          <option value="430x932" data-bar="34">iPhone · Large</option>
+        </optgroup>
+        <optgroup label="Other sizes">
+          <option value="280x653">Foldable · Cover screen</option>
+          <option value="768x884" data-bar="24">Foldable · Open</option>
+          <option value="custom">Custom dimensions</option>
+        </optgroup>
+      </select>
+      <div id="custom" hidden>
+        <label>Width (px)<input type="number" id="width" value="393" min="260" max="1600"></label>
+        <label>Height (px)<input type="number" id="height" value="860" min="260" max="1600"></label>
+      </div>
+      <div id="dimensions"></div>
+      <label class="row">Navigation <select id="bar"><option value="48">3 buttons · 48 px</option><option value="56">3 buttons · 56 px</option><option value="24">Gesture · 24 px</option><option value="34">iPhone · 34 px</option><option value="0">No overlay</option></select></label>
+      <label class="row">Show keyboard <input class="switch" id="keys" type="checkbox" role="switch"></label>
+      <label class="row">Extra bottom space <input class="switch" id="protect" type="checkbox" role="switch" checked></label>
+    </div>
+    <div id="check" role="status" data-state="busy">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path id="mark" d="M12 7v6m0 4h0"/></svg>
+      <div><strong id="result">Loading guest app…</strong><small id="detail">Checking the bottom controls.</small></div>
+    </div>
+  </aside>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const app = $('app');
+let scale = .75, rotated = false;
+const guestKey = 'wall_guest_v1';
+const alex = JSON.stringify({ id:'preview', name:'Alex', token:'preview' });
+const pages = {home:'/quiz.html?view=home', messages:'/?guest=1&channel=type&code=preview', quiz:'/quiz.html'};
+const doc = () => app.contentDocument;
+let pendingPhoto = '', measuring, field = null;
+const paired = new URLSearchParams(location.search).get('mode')!=='phone';
+const publicSite='https://dvi256.github.io/Event-Wall/';
+const onlineQR=new URLSearchParams(location.search).get('qr')==='online';
+if (onlineQR) {
+  document.documentElement.dataset.publicQrBase=publicSite;
+  $('phoneCode').classList.add('online');
+  $('phoneCode').lastChild.textContent='Online QR';
+}
+function showPhoneCode(destination) {
+  const route={home:'',messages:'?guest=1&channel=type&code=main-qr',quiz:'quiz.html'}[destination];
+  const link=new URL(route,publicSite).href;
+  const anchor=$('publicLink');
+  anchor.href=link;
+  anchor.innerHTML=window.scanCodeSvg(link);
+  anchor.append(document.createTextNode(link));
+  for(const b of document.querySelectorAll('[data-qr]')) b.setAttribute('aria-pressed',b.dataset.qr===destination);
+}
+for(const b of document.querySelectorAll('[data-qr]')) b.onclick=()=>showPhoneCode(b.dataset.qr);
+$('qrPanel').addEventListener('beforetoggle',e=>{
+  if (e.newState!=='open') return;
+  showPhoneCode('home');
+  const mode=new URL(location.href);
+  if (onlineQR) mode.searchParams.delete('qr');
+  else mode.searchParams.set('qr','online');
+  $('qrMode').href=mode.href;
+  $('qrMode').textContent=onlineQR?'Restore local codes on preview screens':'Use online codes on preview screens';
+});
+const preferences = 'event_wall_phone_v1';
+const shortcuts = ['home','messages','photo','quiz','selfie'];
+let lastPage = 'home';
+function rememberPhone() {
+  const profile = {size:$('size').value,bar:$('bar').value,rotated,protect:$('protect').checked,
+    width:Number($('width').value),height:Number($('height').value),page:lastPage};
+  try { localStorage.setItem(preferences,JSON.stringify(profile)); } catch {}
+}
+function restorePhone() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(preferences)) || {};
+    for (const id of ['size','bar']) {
+      if ([...$(id).options].some(option=>option.value===saved[id])) $(id).value=saved[id];
+    }
+    for (const id of ['width','height']) {
+      if (Number.isInteger(saved[id]) && saved[id]>=260 && saved[id]<=1600) $(id).value=saved[id];
+    }
+    rotated = saved.rotated===true;
+    $('protect').checked = saved.protect!==false;
+    if (shortcuts.includes(saved.page)) lastPage=saved.page;
+  } catch {}
+}
+let showWall;
+function fitDesktop() {
+  const {clientWidth:w, clientHeight:height} = $('desk');
+  if (!w || !height) return;
+  // Use the spare height of a tall chat tab for a readable LED preview.
+  const wallVisible = showWall ?? (height > w*9/16 + 650);
+  const wallScale = Math.min(w/1280, (height*.43-30)/720);
+  const wallHeight = wallVisible ? Math.round(720*wallScale)+30 : 0;
+  $('wallOutput').hidden=!wallVisible;
+  $('wallToggle').setAttribute('aria-pressed',wallVisible);
+  if (wallVisible) {
+    $('wallOutput').style.height=wallHeight+'px';
+    $('wall').style.left=(w-1280*wallScale)/2+'px';
+    $('wall').style.transform='scale('+wallScale+')';
+    if (!$('wall').hasAttribute('src')) $('wall').src='/?display=led';
+  } else $('wall').removeAttribute('src');
+  const h=height-wallHeight;
+  const factor = Math.min(1,w/1060,h/680);
+  Object.assign($('studio').style,{width:Math.ceil(w/factor)+'px',height:Math.ceil(h/factor)+'px',
+    transform:'scale('+factor+')'});
+}
+if (paired) {
+  document.body.classList.add('split');
+  document.title='Desktop Control + Guest phone · Event Wall';
+  $('title').textContent='Desktop Control';
+  $('modeLabel').textContent='Local simulation';
+  $('settings').popover='auto';
+  $('settings').querySelector('h1').textContent='Phone settings';
+  $('settings').querySelector('p').textContent='This browser remembers your phone settings. Test photos and messages stay in this local session.';
+  $('mode').textContent='Phone only';
+  $('mode').href='/phone?mode=phone';
+  document.querySelector('.screens').append($('mode'));
+  $('wallToggle').onclick=()=>{ showWall=$('wallOutput').hidden; fitDesktop() };
+  $('shortcuts').append($('jump'));
+  $('feedback').append($('check'));
+  $('model').append($('rotate'));
+  for (const [page,label] of [['selfie','Selfie'],['photo','Editor']]) {
+    const b = document.querySelector('[data-page="'+page+'"]');
+    b.title = b.textContent;
+    b.setAttribute('aria-label',b.title);
+    b.lastChild.textContent = label;
+    $('jump').insertBefore(b,$('jump').querySelector('[data-page="quiz"]'));
+  }
+  $('expand').onclick=()=>{
+    const expanded = document.body.classList.toggle('expanded');
+    $('expand').title=expanded?'Show guest phone':'Expand desktop';
+    $('expand').setAttribute('aria-label',$('expand').title);
+    $('expand').querySelector('path').setAttribute('d',expanded?'M4 8h4V4m12 4h-4V4M4 16h4v4m12-4h-4v4':'M8 4H4v4m12-4h4v4M4 16v4h4m8 0h4v-4');
+    fitDesktop();
+    if (!expanded) layout();
+  };
+  $('studio').addEventListener('load',()=>{
+    // Keep guest shortcuts inside the same framed phone in the test workspace.
+    $('studio').contentDocument?.addEventListener('click',e=>{
+      if (!e.target.closest('[data-do="guest-win"],[data-view="ws:guest"]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (document.body.classList.contains('expanded')) $('expand').click();
+      openPage('home');
+    },true);
+  });
+  $('studio').src='/studio.html';
+  new ResizeObserver(fitDesktop).observe($('desk'));
+  new ResizeObserver(()=>{ if ($('holder').clientWidth) layout() }).observe($('holder'));
+}
+function clock() {
+  document.querySelector('time').textContent = new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+clock();
+setInterval(clock,15000);
+
+// Dimensions are approximate logical screen sizes, before the browser bars.
+// The TECNO profile preserves the 1208 x 2644 panel aspect at 393 CSS px.
+function layout() {
+  const preset = $('size').value;
+  $('custom').hidden = preset!=='custom';
+  const dimension = id => Math.max(260, Math.min(1600, Math.round(Number($(id).value))));
+  let [w,h] = preset==='custom' ? [dimension('width'),dimension('height')] : preset.split('x').map(Number);
+  if (rotated) [w,h] = [h,w];
+  scale = Math.min(w,h)<=600 ? .75 : 1;
+  $('dimensions').textContent = w+' × '+h+' CSS px'+(preset==='393x860' ? ' · Estimated screen size' : '')+' · '+Math.round(100*scale)+'% scale';
+  const bar = Number($('bar').value);
+  const ios = bar===34 || bar===0;
+  const keyboard = $('keys').checked ? Math.min(270, Math.round(h * .33),h-155) : 0;
+  const available = h - (h<470 ? 28 : 74) - keyboard;
+  const width = document.documentElement.clientWidth;
+  const panelSpace = width > 790 ? 366 + Math.min(102, width * .06) : 0;
+  $('modelName').textContent=$('size').selectedOptions[0].textContent.split(' · ')[0];
+  $('modelSize').textContent=w+' × '+h+' · '+$('bar').selectedOptions[0].textContent;
+  const zoom = paired ?
+    Math.max(.01,Math.min(1.2, ($('holder').clientWidth-8)/(w+20), ($('holder').clientHeight-6)/(h+20))) :
+    Math.min(1.2, (width - 39 - panelSpace)/(w+20), Math.max(460,innerHeight-124)/(h+20));
+  Object.assign($('device').style,{width:(w+20)*zoom+'px',height:(h+20)*zoom+'px'});
+  $('case').style.transform = 'scale('+zoom+')';
+  $('screen').style.width = w+'px';
+  $('screen').style.height = h+'px';
+  $('screen').classList.toggle('gesture',bar===24 || bar===34);
+  $('screen').classList.toggle('iphone',bar===34);
+  $('screen').classList.toggle('classic',bar===0);
+  document.querySelector('.browser').hidden = h<470;
+  document.querySelector('.system').style.height = bar+'px';
+  $('keyboard').hidden = !keyboard;
+  $('keyboard').style.height = keyboard+'px';
+  $('keyboard').style.bottom = bar+'px';
+  $('viewport').style.height = available+'px';
+  Object.assign(app.style,{width:Math.round(w/scale)+'px',height:Math.floor(available/scale)+'px',transform:'scale('+scale+')'});
+  const root = doc()?.documentElement;
+  if (root) {
+    root.classList.toggle('wg-android',!ios);
+    root.style.setProperty('--wg-device-bottom',(bar===34 ? 34 : 0)+'px');
+    for (const side of ['left','right']) root.style.setProperty('--wg-device-'+side,(bar===34 && w>h ? 44 : 0)+'px');
+    root.style.setProperty('--wg-scale',String(scale));
+    if ($('protect').checked) root.style.removeProperty('--wg-safe-bottom');
+    else root.style.setProperty('--wg-safe-bottom','0px');
+    if (doc().head && !doc().getElementById('phone-scroll')) {
+      const style = doc().createElement('style');
+      style.id = 'phone-scroll';
+      style.textContent = '*{scrollbar-width:none}';
+      doc().head.append(style);
+    }
+  }
+  if (keyboard && field?.isConnected) field.scrollIntoView({block:'center'});
+  measure();
+}
+function report(state, title, detail) {
+  $('check').dataset.state = state;
+  $('mark').setAttribute('d',state==='ok'?'M8 12l3 3 5-6':'M12 7v6m0 4h0');
+  if ($('result').textContent !== title) $('result').textContent = title;
+  if ($('detail').textContent !== detail) $('detail').textContent = detail;
+}
+function measure() {
+  const d = doc();
+  if (!d?.body || !$('shelf').hidden) return;
+  // The camera overlays the photo prompt and can also open above the crop editor.
+  const dialog = d.querySelector('.wg-back') || d.querySelector('.n8n-selfie-camera') ||
+    d.querySelector('.n8n-photo-editor') || d.querySelector('.n8n-photo-prompt-card');
+  const nav = d.querySelector('.wg-nav');
+  const scene = dialog?.matches('.wg-back') ? '' : dialog?.matches('.n8n-photo-editor') ? 'photo' : dialog ? 'selfie' :
+    d.querySelector('.n8n-guest-entry') ? 'messages' : d.querySelector('.hub') ? 'home' : 'quiz';
+  for (const b of document.querySelectorAll('[data-page]')) b.setAttribute('aria-pressed',b.dataset.page===scene);
+  const group = dialog || nav || d.querySelector('.phone');
+  // Crop reset buttons live in a separate scroller. Only measure the action
+  // row, which is pinned to the bottom on most phones.
+  const selector = group?.matches('.n8n-photo-editor') ? ':scope > div:last-child button' :
+    group?.matches('.n8n-selfie-camera') ? ':scope > div > div:last-child button' : 'button,a';
+  const controls = group ? [...group.querySelectorAll(selector)].filter(e=>e.getClientRects().length) : [];
+  if (!controls.length) return;
+  const bottom = Math.max(...controls.map(e=>e.getBoundingClientRect().bottom));
+  const gap = Math.floor($('viewport').clientHeight - bottom*scale - Number($('bar').value));
+  const label = dialog?.matches('.n8n-selfie-camera') ? 'Camera buttons' : dialog?.matches('.n8n-photo-editor') ? 'Photo actions' : dialog ? 'Dialog buttons' : nav ? 'Menu buttons' : 'Quiz buttons';
+  const edge = $('keys').checked ? 'keyboard' : $('bar').value==='34' ? 'home indicator' : $('bar').value==='0' ? 'screen edge' : 'Android bar';
+  if (bottom > app.contentWindow.innerHeight+1) {
+    report('busy','Scroll down to check',label+' are farther down the page.');
+  } else if (gap < 0) {
+    report('covered','Controls overlap',label+' overlap the '+edge+' by '+(-gap)+' px.');
+  } else if (controls.some(el=>{
+    const rect = el.getBoundingClientRect();
+    return !el.contains(d.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2));
+  })) {
+    report('busy','Check the buttons',label+' are partly hidden. Try scrolling.');
+  } else {
+    report('ok','Controls are clear',label+' sit '+gap+' px above the '+edge+'.');
+  }
+}
+function keyboard(on) {
+  $('keys').checked = on;
+  layout();
+}
+function openPage(page) {
+  lastPage = shortcuts.includes(page) ? page : 'home';
+  rememberPhone();
+  history.replaceState(null,'',location.pathname+location.search+'#'+lastPage);
+  $('mode').hash=lastPage;
+  if (onlineQR) {
+    const mode=new URL($('mode').href);
+    mode.searchParams.set('qr','online');
+    $('mode').href=mode.href;
+  }
+  if ($('settings').matches(':popover-open')) $('settings').hidePopover();
+  $('shelf').hidden = true;
+  field = null;
+  keyboard(false);
+  if (page==='signin') localStorage.removeItem(guestKey);
+  else if (!localStorage.getItem(guestKey)) localStorage.setItem(guestKey,alex);
+  pendingPhoto = ['photo','selfie'].includes(page) ? page : '';
+  clearInterval(measuring);
+  app.src = pages[pendingPhoto?'messages':page] || pages.home;
+  report('busy','Opening guest app…','Checking the bottom controls.');
+}
+
+// Start at the attachment prompt or go straight to the real crop screen.
+async function samplePhoto(d, target) {
+  const waitFor = async find => {
+    for (let i=0;i<100 && d===doc();i++) {
+      const value = find();
+      if (value) return value;
+      await new Promise(r=>setTimeout(r,50));
+    }
+    throw Error('The sample could not load.');
+  };
+  const area = await waitFor(()=>d.querySelector('.n8n-guest-entry textarea[placeholder="type your message..."]'));
+  area.value = 'Wishing you a lifetime of happiness together!';
+  area.dispatchEvent(new Event('input',{bubbles:true}));
+  const send = await waitFor(()=>[...d.querySelectorAll('.n8n-guest-entry button')].find(b=>b.textContent.trim()==='Send typed note'));
+  send.click();
+  await waitFor(()=>d.querySelector('.n8n-photo-prompt-card'));
+  if (target==='selfie') return;
+  const response = await fetch('/preview-selfie.png');
+  if (!response.ok) throw Error('Sample selfie missing.');
+  const image = await response.blob();
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([image],'sample.png',{type:'image/png'}));
+  const input = d.querySelector('input[type=file][accept="image/*"]:not([capture])');
+  input.files = transfer.files;
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+  await waitFor(()=>d.querySelector('.n8n-photo-editor'));
+}
+app.addEventListener('load',async()=>{
+  const d = doc();
+  if (!d || d.URL==='about:blank') return;
+  field = null;
+  keyboard(false);
+  d.addEventListener('focusin',event=>{
+    if (!event.target.matches('input[type=text],input[type=tel],textarea')) return;
+    field = event.target;
+    keyboard(true);
+  });
+  d.addEventListener('focusout',()=>{
+    setTimeout(()=>{
+      if (doc()===d && !d.activeElement.matches('input,textarea')) {field=null;keyboard(false)}
+    },100);
+  });
+  d.addEventListener('click',e=>{
+    const link = e.target.closest('a');
+    if (link && link.origin!==location.origin) e.preventDefault();
+  });
+  clearInterval(measuring);
+  measuring = setInterval(()=>{ if (doc()===d) measure() },350);
+  if (pendingPhoto) {
+    const target = pendingPhoto;
+    pendingPhoto = '';
+    try { await samplePhoto(d,target); }
+    catch(error) { if (d===doc()) { clearInterval(measuring); report('covered','Photo preview unavailable',error.message); } }
+  }
+});
+for (const row of ['qwertyuiop','asdfghjkl','zxcvbnm⌫',['.',',','Space','Done']]) {
+  const line = document.createElement('div');
+  for (const key of row) {
+    const button = document.createElement('button');
+    button.textContent = key;
+    button.dataset.key = key;
+    line.append(button);
+  }
+  $('keyboard').append(line);
+}
+$('keyboard').onpointerdown = event=>event.preventDefault();
+$('keyboard').onclick = event=>{
+  const key = event.target.dataset.key;
+  if (!key) return;
+  if (key==='Done') { field?.blur(); keyboard(false); return; }
+  if (!field?.isConnected) return;
+  const erase = key==='⌫', end = field.selectionEnd;
+  const start = erase && field.selectionStart===end ? Math.max(0,end-1) : field.selectionStart;
+  if (!erase && field.maxLength>0 && field.value.length-(end-start)>=field.maxLength) return;
+  field.setRangeText(erase?'':key==='Space'?' ':key, start, end, 'end');
+  field.dispatchEvent(new Event('input',{bubbles:true}));
+};
+$('jump').onclick = e=>{ const b = e.target.closest('[data-page]'); if(b) openPage(b.dataset.page) };
+$('signin').onclick = ()=>openPage('signin');
+$('browserHome').onclick = ()=>openPage('home');
+$('reload').onclick = ()=>app.contentWindow.location.reload();
+$('reset').onclick = async()=>{
+  const r = await fetch('/api/preview/reset',{method:'POST'});
+  if (!r.ok) return report('covered','Reset failed','Restart the local preview.');
+  localStorage.setItem(guestKey,alex);
+  openPage('home');
+};
+$('size').onchange = ()=>{
+  if ($('size').value!=='custom') $('bar').value=$('size').selectedOptions[0].dataset.bar || '48';
+  rememberPhone();
+  layout();
+};
+$('rotate').onclick=()=>{rotated=!rotated;rememberPhone();layout()};
+for (const id of ['bar','protect','keys','width','height']) $(id).onchange=()=>{rememberPhone();layout()};
+for (const id of ['home','recent']) $(id).onclick=()=>{
+  $('shelfTitle').textContent = id==='home'?'Phone home':'Recent apps';
+  $('shelf').hidden = false;
+  report('busy','Guest app paused','Return to Event Wall to continue.');
+};
+$('resume').onclick=()=>{ $('shelf').hidden=true; measure() };
+$('back').onclick=()=>{
+  if (!$('shelf').hidden) return $('resume').click();
+  if ($('keys').checked) { field?.blur(); keyboard(false); return; }
+  const close = doc().querySelector('.n8n-selfie-camera button') || doc().querySelector('[aria-label="Close photo framing"], [aria-label="Return to note"], .wg-link');
+  if (close) close.click();
+  else if (doc().querySelector('.hub,.wg-back')) $('home').click();
+  else openPage('home');
+};
+window.addEventListener('resize',layout);
+function openShortcut() {
+  const requested = location.hash.slice(1);
+  openPage(shortcuts.includes(requested) ? requested : lastPage);
+}
+restorePhone();
+localStorage.setItem(guestKey,alex);
+window.addEventListener('hashchange',openShortcut);
+openShortcut();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+.env*
+node_modules/
+site-config.json
+site/
+projects/
+uploads/
+*.log
+wedding-wall-*.json
+wall-config.js
