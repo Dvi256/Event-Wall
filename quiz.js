@@ -60,14 +60,16 @@
   const qLabel = () => `Question ${S.index + 1} of ${S.total}`;
   const sizeOf = text => (text.length > 150 ? ' xl' : text.length > 90 ? ' lg' : '');
   const withWall = url => (PIN ? url + (url.includes('?') ? '&' : '?') + 'e=' + PIN : url);   // keeps a link on one event
-  const guestUrl = () => window.guestQrUrl(withWall((baseUrl || window.location.origin) + window.location.pathname));
-  const homeUrl = () => window.guestQrUrl(withWall((baseUrl || window.location.origin) + window.location.pathname + '?view=home'));
+  const guestBase = () => (baseUrl || window.location.origin) + window.location.pathname;
+  const guestUrl = () => window.guestQrUrl(withWall(guestBase()));
+  const homeUrl = () => window.guestQrUrl(withWall(guestBase() + '?view=home'));
   const ICONS = (window.WallGuest && window.WallGuest.icons) || {};
   const qrSrc = data => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(window.scanCodeSvg(data));
 
   async function post(path, body) {
+    if (path === '/api/quiz/host' && S) body = {projectKey:S.projectKey,bank:S.bank,...body};
     const t0 = Date.now();
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const r = await window.wallFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
     const t1 = Date.now();
     const d = await r.json().catch(() => ({}));
     if (!r.ok || d.ok !== true) {
@@ -163,7 +165,18 @@
   }
 
   // ---------- talking to the server ----------
-  function apply(d) {
+  function apply(d, ownEdit = false) {
+    if (VIEW === 'host' && S) {
+      if (S.projectKey === d.projectKey && d.rev < S.rev) return;
+      if (S.projectKey !== d.projectKey || (!ownEdit && d.bank !== S.bank)) {
+        clearTimeout(saveTimer);
+        saveTimer = 0;
+        draft = null;
+        draftVersion++;
+        armed = '';
+        saveNote = S.projectKey !== d.projectKey ? 'Active event changed' : 'Question list updated';
+      }
+    }
     S = d;
     setTheme(d.theme);
     if (picked && (!d.question || d.question.id !== picked.qid || (d.me && d.me.choice != null))) picked = null;
@@ -172,6 +185,16 @@
     if (VIEW === 'guest' && d.me === null && window.WallGuest && !window.WallGuest.isOpen()) window.WallGuest.require();
     lastPhase = phase();
     render();
+  }
+
+  // Everyone together, online: hundreds of phones share one small service, so each asks only when there can be
+  // news, and not all at the same moment. A question is announced 5 seconds before it opens, so 3 is soon enough.
+  function liveOnlineDelay(p) {
+    if (p === 'loading' || p === 'ended') return 15000;
+    if (p === 'idle') return 4500;
+    if (p !== 'ready' && p !== 'open' && p !== 'closing') return 2600 + Math.random() * 800;
+    const until = S.closesAt + 1200 - now();      // the answer is shown from then on
+    return Math.min(3500 + Math.random() * 1000, Math.max(400, until) + Math.random() * 1600);
   }
 
   // Phones ask rarely in a play-any-time quiz: the guest's own taps bring fresh news anyway.
@@ -184,7 +207,7 @@
     if (VIEW === 'guest') {
       if (document.hidden) return online ? 30000 : 15000;
       if (HOME) return online ? 20000 : 10000;
-      if (!open) return busyLive ? 1200 : 3000;
+      if (!open) return online ? liveOnlineDelay(p) : busyLive ? 1200 : 3000;
       if (p === 'play-late') return 1200;
       if (p === 'show' || p === 'show-wait') return online ? 5000 : 3500;
       if (online) return p === 'idle' ? 12000 : 20000;
@@ -322,6 +345,28 @@
     el.style.strokeDasharray = cut ? `${(len / parts - cut).toFixed(2)} ${cut}` : `${(part * len).toFixed(2)} ${len.toFixed(2)}`;
   }
 
+  // A long question or a very wide screen needs smaller type. Everything under the header shrinks until it fits.
+  let fitted = null;
+  function fitScreen(again) {
+    const main = document.querySelector('.sc-main');
+    const box = main && main.firstElementChild;
+    if (!box || box.classList.contains('rs') || (box === fitted && !again)) return;
+    fitted = box;
+    const parts = Array.from(box.children);
+    const fits = () => Math.max(...parts.map(el => el.offsetTop + el.offsetHeight)) - Math.min(...parts.map(el => el.offsetTop)) <= main.clientHeight + 2;   // a question fills the height, give or take a rounded pixel
+    main.style.fontSize = '';
+    if (!parts.length || fits()) return;
+    let small = .45, large = 1;
+    for (let i = 0; i < 7; i++) {
+      const size = (small + large) / 2;
+      main.style.fontSize = size + 'em';
+      if (fits()) small = size;
+      else large = size;
+    }
+    main.style.fontSize = small + 'em';
+  }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => fitScreen(true));
+
   function renderScreen(p) {
     const who = S.event.names;
     const open = S.mode === 'open';
@@ -390,6 +435,7 @@
       showFinal(page, base);   // the same podium as the results show: third place is named first
     }
     setHtml('players', chip);
+    fitScreen();
   }
 
   // The play-any-time quiz on the big screen: the code to scan while it is open, then the
@@ -759,13 +805,18 @@
   function demoBuild(real) {
     const people = ('Amina N.,Brian O.,Catherine A.,David K.,Esther M.,Francis W.,Grace N.,Henry S.,Irene B.,Joseph L.,Kevin T.,Lydia A.,Moses O.,Naomi K.,Oscar M.,' +
       'Patricia N.,Ronald S.,Sarah A.,Timothy B.,Vivian K.,Allan M.,Brenda T.,Charles O.,Diana N.,Edgar S.,Flavia A.,Gerald K.,Hope M.,Isaac W.,Joan B.').split(',');
-    const qs = [
-      { text: 'Where did the couple first meet?', options: ['At university', "At a friend's wedding", 'At church', 'At work'], correct: 0, counts: [58, 27, 21, 12] },
-      { text: 'How many years are we celebrating today?', options: ['10 years', '15 years', '20 years', '25 years'], correct: 2, counts: [4, 11, 93, 9] },
-      { text: 'Which month was the wedding in?', options: ['April', 'August', 'October', 'December'], correct: 3, counts: [19, 31, 16, 49] },
-      { text: 'What is their favourite way to spend a Sunday?', options: ['A long family lunch', 'A drive out of town', 'Church, then a nap', 'Hosting friends'], correct: 0, counts: [44, 15, 38, 16] },
-      { text: 'Who said "I love you" first?', options: ['He did', 'She did', 'Both at the same time', 'Nobody remembers'], correct: 1, counts: [41, 47, 8, 15] }
-    ];
+    // Use the current project's questions. Only the votes and players are simulated.
+    const qs = real.questions.map((q,i) => {
+      const right = [58,93,49,44,47][i%5];
+      let remaining = 118 - right, choices = q.options.length - 1;
+      const counts = q.options.map((_,index) => {
+        if (index === q.correct) return right;
+        const count = Math.floor(remaining / choices--);
+        remaining -= count;
+        return count;
+      });
+      return {...q,counts};
+    });
     const sum = list => list.reduce((a, b) => a + b, 0);
     const pct = q => Math.round(q.counts[q.correct] / sum(q.counts) * 100);
     const worst = qs.reduce((low, q, i) => (pct(q) < pct(qs[low]) ? i : low), 0);
@@ -785,9 +836,9 @@
       frames.push(Object.assign({ show: { kind: 'answer' }, correct: q.correct, correctCount: q.counts[q.correct],
         winners: [0, 1, 2].map(k => ({ name: people[(index * 5 + k * 4) % people.length], ms: 1840 + k * 410 + index * 90 })) }, votes));
     });
-    frames.push({ show: { kind: 'highlights' }, highlights: { perQuestion: qs.map(q => ({ pct: pct(q) })), fastest: { name: people[3], ms: 1620, index: 1 },
+    frames.push({ show: { kind: 'highlights' }, highlights: { perQuestion: qs.map(q => ({ pct: pct(q) })), fastest: { name: people[3], ms: 1620, index: Math.min(1,qs.length-1) },
       toughest: { index: worst, pct: pct(qs[worst]) }, perfect: 6, best: qs.length } });
-    frames.push({ show: { kind: 'final' }, leaderboard: people.slice(0, 9).map((name, i) => ({ name, points: 4860 - i * 310 - (i % 3) * 45 })) });
+    frames.push({ show: { kind: 'final' }, leaderboard: people.slice(0, 9).map((name, i) => ({ name, points: qs.length*(960 - i * 52 - (i % 3) * 9) })) });
     demo.frames = frames.map((f, step) => Object.assign({}, common, f, { show: Object.assign({ step, last: frames.length - 1, since: 0 }, f.show) }));
   }
 
@@ -821,12 +872,13 @@
 
   function demoStart() {
     const go = real => {
-      demoBuild(real || {});
+      if (!real.questions?.length) return showMessage('No questions yet', 'Add a complete question under Questions to see how the results will look.');
+      demoBuild(real);
       demoShow(0);
     };
     root.classList.add('demo');
     document.addEventListener('click', () => { if (demo.frames.length) demoShow(demo.at + 1); });
-    post('/api/quiz/state', { role: 'screen', token: '' }).then(go, () => go({}));
+    post('/api/quiz/state', { role:'demo' }).then(go, err=>showMessage('Preview unavailable',err.message));
   }
 
   // ---------- guest phone ----------
@@ -965,11 +1017,20 @@
       tag = 'On now';
       line = 'The quiz is on. Join in!';
     }
+    if (me.play === false && !/^(Not open|The quiz is over)/.test(line)) line = 'For our invited guests and everyone they brought along. Tap to join in.';
     return {
-      key: ['home', tag, line].join('|'),
+      key: ['home', tag, line, S.title, S.total].join('|'),
       body: `<div class="card center"><div class="kicker">Welcome</div><div class="big">Hi ${esc(first)}!</div><p class="lead">What would you like to do?</p></div>
         <a class="hub" href="${esc(withWall('./?guest=1&channel=type&code=home'))}">${ICONS.notes || ''}<div><b>Messages</b><span>Leave a note and a selfie for the big screen.</span></div></a>
-        <a class="hub" href="${esc(withWall('./quiz.html'))}">${ICONS.quiz || ''}<div><b>Quiz</b><span>${esc(line)}</span></div>${tag ? `<em>${esc(tag)}</em>` : ''}</a>`
+        ${S.total ? `<a class="hub" href="${esc(withWall('./quiz.html'))}">${ICONS.quiz || ''}<div><b>Quiz</b><span>${esc(S.title)} · ${esc(line)}</span></div>${tag ? `<em>${esc(tag)}</em>` : ''}</a>` : ''}`
+    };
+  }
+
+  // A guest who is not matched to an invitation yet. When the host lets them in, the quiz opens here by itself.
+  function guestCard(first) {
+    return {
+      key: 'card|' + S.title,
+      body: `<div class="card center"><div class="kicker">${esc(S.title)}</div><div class="big">Who did you come with, ${esc(first)}?</div><p class="lead">The quiz is for our invited guests and everyone they brought along.</p><p class="go"><button type="button" class="btn primary wide" id="card">Type the name on the invitation card</button></p><p class="lead" style="margin-top:14px">You can also ask one of the ushers to let you in. The quiz then opens here by itself.</p></div>`
     };
   }
 
@@ -980,14 +1041,14 @@
       view = { key: 'signin', body: `<div class="card center"><div class="kicker">${esc(S.title)}</div><div class="big">Sign in to play</div><p class="lead">Enter your name so we know who answered.</p><p class="go"><button type="button" class="btn primary wide" id="signin">Sign in</button></p></div>` };
     } else {
       const first = me.name.split(' ')[0];
-      view = HOME ? guestHome(me, first) : S.mode === 'open' ? guestOpen(p, me, S.question, first) : guestLive(p, me, S.question, first);
+      view = HOME ? guestHome(me, first) : me.play === false && p !== 'loading' ? guestCard(first) : S.mode === 'open' ? guestOpen(p, me, S.question, first) : guestLive(p, me, S.question, first);
     }
     frame(['guest', view.key, me ? me.name : '', S.event.names].join('|'), () => `<div class="phone">
       <header class="ph-head"><span class="ph-brand">${logoImg("ph-logo")}<span class="serif">${esc(S.event.names)}</span></span>${me ? `<button type="button" class="me" id="me" title="Change your name">${esc(me.name)}</button>` : ''}</header>
       <main class="ph-main">${view.body}</main>
     </div>`);
     // The Home / Messages / Quiz menu steps aside while a question is on the phone.
-    if (window.WallGuest && window.WallGuest.nav) window.WallGuest.nav(HOME || !['ready', 'open', 'closing', 'play-q', 'play-late'].includes(p), S.status);
+    if (window.WallGuest && window.WallGuest.nav) window.WallGuest.nav(HOME || (me && me.play === false) || !['ready', 'open', 'closing', 'play-q', 'play-late'].includes(p), S.status);
   }
 
   async function choose(choice) {
@@ -1038,26 +1099,27 @@
     return '';
   }
 
-  function editorHtml(locked) {
+  // "fixed" questions were asked already: in a live quiz only the ones after them can still change.
+  function editorHtml(locked, fixed) {
     const cards = draft.map((q, i) => {
       const times = TIMES.includes(q.seconds) ? TIMES : TIMES.concat(q.seconds).sort((a, b) => a - b);
       const sure = armed === 'del:' + i;
-      return `<div class="qe" data-q="${i}">
+      return `<fieldset class="qe" data-q="${i}"${i < fixed ? ' disabled' : ''}>
         <div class="qe-top">
           <span class="qe-num">${i + 1}</span>
-          <input class="inp" data-f="text" maxlength="200" placeholder="Type the question" aria-label="Question ${i + 1}" value="${esc(q.text)}">
+          <textarea class="inp" rows="2" data-f="text" maxlength="200" placeholder="Type the question" aria-label="Question ${i + 1}">${esc(q.text)}</textarea>
           <select class="inp" data-f="seconds" aria-label="Seconds to answer question ${i + 1}">${times.map(t => `<option value="${t}"${t === q.seconds ? ' selected' : ''}>${t} sec</option>`).join('')}</select>
-          <button type="button" class="icon" data-edit="up" aria-label="Move question ${i + 1} up"${i === 0 ? ' disabled' : ''}>&uarr;</button>
+          <button type="button" class="icon" data-edit="up" aria-label="Move question ${i + 1} up"${i === 0 || i <= fixed ? ' disabled' : ''}>&uarr;</button>
           <button type="button" class="icon" data-edit="down" aria-label="Move question ${i + 1} down"${i === draft.length - 1 ? ' disabled' : ''}>&darr;</button>
           <button type="button" class="icon${sure ? ' sure' : ''}" data-edit="del" aria-label="Delete question ${i + 1}">${sure ? 'Delete?' : '&#10005;'}</button>
         </div>
         <div class="qe-opts">${q.options.map((text, o) => `<div class="qe-opt ${CLS[o]}${q.correct === o ? ' on' : ''}">
           <input type="radio" name="correct-${i}" data-f="correct" value="${o}"${q.correct === o ? ' checked' : ''} aria-label="Answer ${LETTERS[o]} is the correct one">
           <b>${LETTERS[o]}</b>
-          <input class="inp" data-f="option" data-o="${o}" maxlength="80" placeholder="Answer ${LETTERS[o]}${o > 1 ? ' (optional)' : ''}" aria-label="Answer ${LETTERS[o]}" value="${esc(text)}">
+          <textarea class="inp" rows="1" data-f="option" data-o="${o}" maxlength="80" placeholder="Answer ${LETTERS[o]}${o > 1 ? ' (optional)' : ''}" aria-label="Answer ${LETTERS[o]}">${esc(text)}</textarea>
         </div>`).join('')}</div>
-        <div class="qe-foot"><span>Tick the circle beside the correct answer.</span><span class="warn" data-warn>${esc(problem(q))}</span></div>
-      </div>`;
+        <div class="qe-foot"><span class="warn" data-warn>${esc(problem(q))}</span></div>
+      </fieldset>`;
     }).join('');
     return `<fieldset${locked ? ' disabled' : ''}>${cards}<button type="button" class="btn" id="add-q"${draft.length >= 50 ? ' disabled' : ''}>+ Add a question</button></fieldset>`;
   }
@@ -1218,7 +1280,7 @@
           <a class="btn primary" href="./quiz.html?view=screen" target="quiz-screen">Open the quiz screen</a>
           <a class="btn" href="./quiz.html?view=screen&demo=1" target="quiz-charts">Preview the result charts</a>
           <a class="btn" href="./quiz.html" target="quiz-guest">Try it as a guest</a>
-          <a class="btn" href="./">Back to the wall</a>
+          ${window.parent === window ? '<a class="btn" href="./">Back to the wall</a>' : ''}
         </div>
       </header>
       <div class="h-grid">
@@ -1238,13 +1300,16 @@
     if (built) Object.keys(partKeys).forEach(id => delete partKeys[id]);
     if (!draft) draft = toDraft(S.questions);
     const idle = S.status === 'idle';
-    const locked = !idle && S.status !== 'lobby';
+    const busyNow = !idle && S.status !== 'lobby';
+    const fixed = busyNow && !open && S.status !== 'ended' ? S.index + 1 : 0;
+    const locked = busyNow && !fixed;
     setHtml('h-names', esc(S.event.names));
     setHtml('save-note', esc(saveNote));
     setHtml('q-hint', locked
       ? (S.status === 'ended' ? 'The quiz has finished. Reset it to change the questions or play again.' : 'The quiz is in use. Reset it to change the questions.')
-      : S.sample ? 'These three are sample questions. Replace them with your own.' : 'Changes are saved as you type.');
-    part('editor', ['editor', locked, draftVersion, armed.indexOf('del:') === 0 ? armed : ''].join('|'), () => editorHtml(locked));
+      : fixed ? `The quiz is running. You can still change, add or remove the questions after number ${fixed}.`
+      : S.sample ? 'These three are sample questions. Replace them with your own.' : 'The tick marks the correct answer. Changes are saved as you type.');
+    part('editor', ['editor', locked, fixed, draftVersion, armed.indexOf('del:') === 0 ? armed : ''].join('|'), () => editorHtml(locked, fixed));
     if (open) {
       renderLiveOpen(p);
       renderResultsOpen();
@@ -1256,11 +1321,11 @@
     const url = homeUrl();
     const set = S.settings;
     const pick = (value, current, label) => `<option value="${value}"${value === current ? ' selected' : ''}>${label}</option>`;
-    part('settings', JSON.stringify([set, url, idle, S.online]), () => `<div class="p-head"><h2>Settings</h2></div>
-      ${S.online ? '<p class="hint" style="margin-bottom:6px">Online, guests play any time and the results are shown at prize time.</p>' : `<label class="set stack">How the quiz is played
+    part('settings', JSON.stringify([set, url, idle]), () => `<div class="p-head"><h2>Settings</h2></div>
+      <label class="set stack">How the quiz is played
         <select class="inp" id="set-mode"${idle ? '' : ' disabled'}>${pick('open', set.mode, 'Guests play any time, results shown at prize time')}${pick('live', set.mode, 'Everyone plays together, question by question')}</select>
       </label>
-      ${idle ? '' : '<p class="hint">Reset the quiz to change how it is played.</p>'}`}
+      ${idle ? '' : '<p class="hint">Reset the quiz to change how it is played.</p>'}
       <label class="set stack">Name of the quiz<input class="inp" id="set-title" maxlength="60" value="${esc(set.title)}"></label>
       <label class="set">${open ? 'Prizes for the top scores' : 'Prizes per question'}<input class="inp" type="number" id="set-win" min="1" max="10" value="${set.winners}"></label>
       ${open ? `<label class="set"><input type="checkbox" id="set-names"${set.names ? ' checked' : ''}>Show guests' names beside their answers on the big screen</label>` : ''}
@@ -1271,8 +1336,9 @@
       <p class="hint">The guests' home link: one place for messages and the quiz. Use it for the arrival QR code. Guests sign in once, then send notes, add selfies and play.</p>`);
 
     const list = S.guestList || [];
-    part('guests', JSON.stringify([list, armed.indexOf('rm:') === 0 ? armed : '']), () => `<div class="p-head"><h2>Guests</h2><span class="hint">${num(list.length)} signed in</span></div>${list.length
-      ? `<ul class="list">${list.slice().reverse().map(g => `<li><span>${esc(g.name)}</span><em>${esc(g.phone)}</em><button type="button" class="icon${armed === 'rm:' + g.id ? ' sure' : ''}" data-remove="${esc(g.id)}" aria-label="Remove ${esc(g.name)}">${armed === 'rm:' + g.id ? 'Remove?' : '&#10005;'}</button></li>`).join('')}</ul>`
+    const waits = list.filter(g => g.play === false);        // not matched to an invitation: these come first
+    part('guests', JSON.stringify([list, armed.indexOf('rm:') === 0 ? armed : '']), () => `<div class="p-head"><h2>Guests</h2><span class="hint">${num(list.length)} signed in${waits.length ? ', ' + num(waits.length) + ' to check' : ''}</span></div>${list.length
+      ? `<ul class="list">${waits.slice().reverse().concat(list.filter(g => g.play !== false).reverse()).map(g => `<li><span>${esc(g.name)}</span><em>${esc(g.play === false ? (g.asked ? 'Card: ' + g.asked : 'Not matched to an invitation') : g.phone)}</em>${g.play === false ? `<button type="button" class="btn" data-let="${esc(g.id)}">Let in</button>` : ''}<button type="button" class="icon${armed === 'rm:' + g.id ? ' sure' : ''}" data-remove="${esc(g.id)}" aria-label="Remove ${esc(g.name)}">${armed === 'rm:' + g.id ? 'Remove?' : '&#10005;'}</button></li>`).join('')}</ul>`
       : '<p class="hint">Nobody has signed in yet.</p>'}`);
   }
 
@@ -1280,11 +1346,14 @@
     clearTimeout(saveTimer);
     saveTimer = 0;
     const questions = JSON.parse(JSON.stringify(draft));
+    const projectKey = S.projectKey;
     saveChain = saveChain.then(async () => {
       try {
-        const d = await post('/api/quiz/host', { action: 'save', questions });
+        if (S.projectKey !== projectKey) return;
+        const d = await post('/api/quiz/host', { action: 'save', questions, projectKey });
+        if (S.projectKey !== projectKey) return;
         saveNote = 'Saved';
-        apply(d);
+        apply(d, true);
       } catch (err) {
         saveNote = err.status ? err.message : 'Not saved. Check the connection.';
         render();
@@ -1301,11 +1370,14 @@
   }
 
   async function act(action, extra) {
+    const projectKey = S.projectKey;
     actionError = '';
     try {
       if (saveTimer) await saveDraft();
       else await saveChain;
-      apply(await post('/api/quiz/host', Object.assign({ action }, extra || {})));
+      if (S.projectKey !== projectKey) return;
+      const next = await post('/api/quiz/host', Object.assign({ action, projectKey }, extra || {}));
+      if (S.projectKey === projectKey) apply(next);
     } catch (err) {
       actionError = err.status ? err.message : 'No connection to the wall server.';
       render();
@@ -1365,6 +1437,8 @@
       queueSave();
     } else if (button.dataset.remove) {
       if (confirmStep('rm:' + button.dataset.remove)) act('remove-guest', { id: button.dataset.remove });
+    } else if (button.dataset.let) {
+      act('let-in', { id: button.dataset.let });
     } else if (button.dataset.act) {
       const name = button.dataset.act;
       if (name === 'reset' && !confirmStep('reset')) return;
@@ -1399,6 +1473,9 @@
       });
       return;
     }
+    // The input event already queued this value. A later change on blur
+    // must not restart the timer when leaving for the Projects panel.
+    if (event.type !== 'input') return;
     const cardEl = target.closest('[data-q]');
     const fieldName = target.dataset.f;
     const q = cardEl && draft[Number(cardEl.dataset.q)];
@@ -1426,6 +1503,7 @@
       else if (event.target.closest('#play')) startNext();
       else if (event.target.closest('#me')) window.WallGuest && window.WallGuest.change();
       else if (event.target.closest('#signin')) window.WallGuest && window.WallGuest.require();
+      else if (event.target.closest('#card')) window.WallGuest && window.WallGuest.card();
     }
   });
   app.addEventListener('input', event => { if (VIEW === 'host') hostInput(event); });
@@ -1434,6 +1512,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
+    fitScreen(true);
     if (VIEW !== 'screen') return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {   // the names beside each answer are fitted to the screen size

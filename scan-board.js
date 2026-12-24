@@ -1,4 +1,4 @@
-// Shared 1920 x 1080 artwork for the message wall and the operator's draft preview.
+// One coordinate system for the LED, operator preview and scan board.
 (function () {
   'use strict';
   // Preserve the stored IDs. These are compositions, all using the current wall theme.
@@ -6,6 +6,13 @@
   const number = (v,min,max,fallback) => Number.isFinite(parseInt(v,10)) ? Math.min(max,Math.max(min,parseInt(v,10))) : fallback;
   const clean = (value,max) => String(value || '').trim().slice(0,max);
   const escape = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function stage(cfg={}, vw=window.innerWidth, vh=window.innerHeight) {
+    const w = Math.max(1,vw), h = Math.max(1,vh);
+    const ratio = cfg.outputWidth>0 && cfg.outputHeight>0 ? cfg.outputWidth/cfg.outputHeight : w/h;
+    // Normalize the shorter side. At 16:9 these are the original 1920 x 1080 units.
+    const width = Math.max(1080,1080*ratio), height = Math.max(1080,1080/ratio);
+    return {width,height,ratio,scale:Math.min(w/width,h/height)};
+  }
   function settings(cfg={}) {
     return {
       showQr: cfg.showQr === true, qrStyle: Object.hasOwn(layouts,cfg.qrStyle) ? cfg.qrStyle : 'ivory',
@@ -74,7 +81,7 @@
       <circle r="54" fill="url(#light)"/><circle r="4.5" fill="currentColor"/><circle r="2.2" fill="var(--ink)"/></g>`).join('');
     // Fixed positions keep the artwork identical in the editor, thumbnails and output.
     const dust=Array.from({length:80},(_,i)=>`<circle cx="${(i*631+51)%1920}" cy="${(i*i*151+37*i+75)%1080}" r="${i%3+1}" opacity="${.13+i%5*.1}"/>`).join('');
-    artwork[layout]=`<svg class="motif" aria-hidden="true" viewBox="0 0 1920 1080">
+    artwork[layout]=`<svg class="motif" aria-hidden="true" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
       <defs>
         <linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="0" y1="760" x2="1830" y2="330">
           <stop stop-color="var(--end)"/><stop offset=".18" stop-color="var(--start)"/>
@@ -92,7 +99,7 @@
   const css = `
     *{box-sizing:border-box}
     .scene{position:absolute;inset:0;overflow:hidden;background:var(--stage);color:var(--ink);
-      text-align:center;letter-spacing:normal;font:400 40px/1.2 'Jost','Segoe UI',sans-serif}
+      text-align:center;letter-spacing:normal;font:400 40px/1.2 'Proxima Nova','Segoe UI','Jost',sans-serif}
     .backdrop,.motif,.scene:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
     .scene:after{content:'';background:
       radial-gradient(ellipse 42% 40% at var(--glow),color-mix(in srgb,var(--accent) 15%,transparent),transparent),
@@ -116,7 +123,7 @@
     .tile svg{display:block;width:var(--size);height:var(--size);background:white;border-radius:18px}
     .tile b{position:relative;display:block;box-shadow:var(--shadow);border-radius:18px}
     .tile b:before{content:'';position:absolute;inset:-13px;border:2px solid var(--accent);border-radius:30px;opacity:.75}
-    .tile span{font:500 27px/1.2 'Jost','Segoe UI',sans-serif;letter-spacing:.16em;text-transform:uppercase}
+    .tile span{font:500 27px/1.2 'Proxima Nova','Segoe UI','Jost',sans-serif;letter-spacing:.16em;text-transform:uppercase}
     .empty{width:var(--size);height:var(--size);display:grid;place-items:center;border:2px dashed var(--accent);border-radius:18px}
     .signature{--glow:82% 43%;--mark:212px}
     .signature .codes{margin-right:36px}
@@ -149,35 +156,58 @@
     .halo.multi{--mark:105px}
     .duet.multi{--mark:108px}
     .duet.multi .composition{gap:104px}
+    .stacked .composition{flex-direction:column;justify-content:center;gap:70px}
+    .stacked .copy{display:flex;flex:none;align-items:center;text-align:center;width:100%}
+    .stacked .identity{flex-direction:row;gap:24px}
+    .stacked .event .dash,.stacked .headline:after{display:none}
+    .stacked .headline{margin:24px 0 16px}
+    .stacked .subtitle{margin:0;max-width:100%}
+    .stacked .codes{margin:0}
+    .stacked .tile{gap:28px}
+    .stacked .tile span{font-size:22px}
+    .stacked{--mark:126px}
+    .stacked.multi{--mark:108px}
+    .stacked.tall .identity{flex-direction:column}
+    .stacked.tall .codes{flex-wrap:wrap;row-gap:58px;max-width:100%}
+    .wide.halo .composition{flex-direction:row;gap:130px}
+    .wide.halo .copy{display:flex}
+    .wide.halo .headline{margin:30px 0 0}
   `;
 
-  const imageUrl = value => typeof value==='string' && /^(data:image\/(?:jpeg|png|webp);base64,|https?:\/\/|\.?\/)/i.test(value) ? value : '';
+  const imageUrl = value => typeof value==='string' && /^(data:image\/(?:jpeg|png|webp);base64,|https?:\/\/|\.?\/)/i.test(value) ? window.wallMedia(value) : '';
   function isLight(hex) {
     const [r,g,b]=hex.slice(1).match(/../g).map(part=>parseInt(part,16));
     return (.299*r + .587*g + .114*b) > 150;
   }
 
-  function draw(el, cfg, base) {
+  function eventLogo(cfg,light) {
+    return imageUrl(cfg.eventLogo) || window.WallTheme.logo(light);
+  }
+  function draw(el, cfg, base, geometry=stage(cfg)) {
     if (!el) return;
     const c=settings(cfg), codes=destinations({...cfg,...c},base);
     const theme=window.WallTheme.resolve(cfg), heading=window.WallTheme.heading(cfg);
-    const logo=window.WallTheme.logo(isLight(theme.bg));
+    const logo=eventLogo(cfg,isLight(theme.bg));
     const photo=c.lowerThirdPhotoEnabled ? imageUrl(c.lowerThirdPhoto) : '';
     const background=cfg.stageBgOn ? imageUrl(cfg.stageBgImage) : '';
     // Keep image data out of the per-frame serialisation on the LED wall.
-    const stamp=JSON.stringify([{...c,lowerThirdPhoto:undefined},cfg.names,codes,theme,heading,logo,cfg.stageBgDim]);
-    if(el._stamp===stamp && el._photo===photo && el._background===background) return;
+    const {width:sw,height:sh,ratio}=geometry;
+    const stamp=JSON.stringify([{...c,lowerThirdPhoto:undefined},cfg.names,codes,theme,heading,cfg.stageBgDim,cfg.audiencePrompt,sw,sh]);
+    if(el._stamp===stamp && el._logo===logo && el._photo===photo && el._background===background) return;
     const root=el.shadowRoot || el.attachShadow({mode:'open'});
     const layout=layouts[c.qrStyle].toLowerCase(), halo=layout==='halo', duet=layout==='duet';
     const n=codes.length;
-    const size=halo ? (n===3?380:n===2?418:472) : (n===3?290:n===2?394:540);
-    const width=halo?1460:n===3?1730:n===2?1670:1560, height=halo?878:744;
-    const scale=Math.min(c.qrBoardScale/100,1840/width,1000/height);
+    const stacked=ratio<1.32, tall=ratio<.7, wide=ratio>2.35;
+    const size=stacked ? (n===3 && !tall?284:n>=2?404:tall?680:442)
+      : halo && !wide ? (n===3?380:n===2?418:472) : (n===3?290:n===2?394:540);
+    const width=stacked?970:wide?Math.min(2440,sw-130):halo?1460:n===3?1730:n===2?1670:1560;
+    const height=stacked?Math.min(sh-96,tall?1820:1280):halo && !wide?878:744;
+    const scale=Math.min(c.qrBoardScale/100,(sw-80)/width,(sh-80)/height);
     const bound=(v,side,len)=>Math.max(len*scale/2+40,Math.min(side-len*scale/2-40,v*side/100));
-    const x=bound(c.qrBoardX,1920,width), y=bound(c.qrBoardY,1080,height);
+    const x=bound(c.qrBoardX,sw,width), y=bound(c.qrBoardY,sh,height);
     const names=clean(cfg.names,120);
     const title=c.qrTitle || 'Scan to join';
-    const subtitle=c.qrSubtitle || (n===1 && codes[0].kind==='guest'?'Leave a message or share a selfie.':'Scan a code to share your wishes.');
+    const subtitle=c.qrSubtitle || clean(cfg.audiencePrompt,240) || (n===1 && codes[0].kind==='guest'?'Leave a message or share a selfie.':'Scan a code to share your wishes.');
     const tiles=codes.map(q=>`<a class="tile" href="${escape(q.href)}" aria-label="${escape(q.label)}" target="_blank" rel="noopener">
       <b>${window.scanCodeSvg(q.href)}</b><span>${escape(q.label)}</span></a>`).join('');
     const marks=`${logo?`<img class="logo" alt="Event logo" src="${escape(logo)}">`:''}
@@ -186,9 +216,9 @@
     const nameSize = Math.min(halo?58:duet?56:54,names.length>50?34:names.length>26?44:60);
     const copySize = subtitle.length>58?33:40;
     const start=theme.start || theme.accent, end=theme.end || theme.accent;
-    const dim=number(cfg.stageBgDim,0,80,20)/100;
+    const dim=number(cfg.stageBgDim,0,100,35)/100;
     root.innerHTML=`<style>${css}</style>
-      <div class="scene ${layout} ${n>1?'multi':codes[0]?.kind==='guest'?'guest-only':''}" style="
+      <div class="scene ${layout} ${stacked?'stacked':''} ${tall?'tall':''} ${wide?'wide':''} ${n>1?'multi':codes[0]?.kind==='guest'?'guest-only':''}" style="
         --stage:${theme.stage};--ink:${theme.title};--body:color-mix(in srgb,${theme.title} 55%,${theme.sub});
         --start:${start};--end:${end};--accent:${theme.accent};--shadow:${theme.shadow};
         --title-font:${heading.family};--weight:${heading.weight};--size:${size}px">
@@ -216,14 +246,15 @@
       if(!box.isConnected) return;
       for(let step=0;step<=12;step++){
         for(const [node,size] of fonts) node.style.fontSize=Math.round(size*(1-step*.05))+'px';
-        if((halo?box.scrollHeight:copy.offsetHeight)<=height+1) break;
+        if((stacked || (halo && !wide) ? box.scrollHeight : copy.offsetHeight)<=height+1) break;
       }
     };
     fit();
     if(document.fonts.status==='loading') document.fonts.ready.then(fit);
     el._stamp=stamp;
+    el._logo=logo;
     el._photo=photo;
     el._background=background;
   }
-  window.ScanBoard={ layouts, settings, destinations, visible, draw };
+  window.ScanBoard={ layouts, settings, destinations, visible, draw, stage, eventLogo };
 })();

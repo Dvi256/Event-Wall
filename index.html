@@ -13,15 +13,25 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
 <script src="./wall-config.js"></script>
 <script src="./wall-online.js"></script>
 <script src="./guest-gate.js"></script>
+<link rel="stylesheet" href="./fonts/fonts.css">
+<!-- The page engine is kept with the app. Without these two files support.js would fetch it from the internet. -->
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
 <script src="./support.js"></script>
+<script>
+  // A few weights are not kept with the app. They come when there is internet, and no page waits for them.
+  addEventListener('load', function () {
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Dancing+Script:wght@400;600&display=swap';
+    document.head.appendChild(link);
+  });
+</script>
 </head>
 <body>
 <x-dc>
 <helmet>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Dancing+Script:wght@400;600;700&family=Jost:wght@300;400;500;600&display=swap">
   <style>
     html, body { margin: 0; padding: 0; background: #0e0918; overflow: hidden; overscroll-behavior: none; }
     a { color: #a07f3a; text-decoration: none; }
@@ -32,7 +42,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     @keyframes slideInRight { from { transform: translateX(60px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
     @keyframes toastIn { from { transform: translate(-50%, 24px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
     @keyframes glowPulse { 0%, 100% { box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 0 0 0 rgba(216,184,120,.0); } 50% { box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 0 24px 2px rgba(216,184,120,.38); } }
-    @keyframes rise { from { transform: translateY(0); } to { transform: translateY(-1330px); } }
+    @keyframes rise { from { transform: translateY(0); } to { transform: translateY(var(--rise-distance)); } }
     @keyframes twinkle { from { opacity: .08; } to { opacity: .8; } }
     @keyframes sweepX { from { transform: translateX(-170px); } to { transform: translateX(170px); } }
     @keyframes kenb { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.09) translate(-9px, -7px); } }
@@ -59,18 +69,25 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       pointer-events: none;
       background: radial-gradient(ellipse at 50% 48%, rgba(209,206,206,.025), transparent 68%);
     }
-    .n8n-event-heading { font-family: 'Jost', sans-serif; }
+    .n8n-brand { position:absolute;top:46px;left:48px;width:122px;height:86px;object-fit:contain;z-index:5 }
+    .n8n-title-row { width:calc(100% - 360px) }
+    .n8n-title-row > div { flex:none }
+    .n8n-title-row > .n8n-event-title { flex:0 1 auto;min-width:0;overflow-wrap:anywhere;text-wrap:balance;text-align:center }
+    .n8n-title-row.tight > div:not(.n8n-event-title) { display:none }
+    .n8n-event-welcome,.n8n-event-date { max-width:calc(100% - 360px);text-align:center;text-wrap:balance;overflow-wrap:anywhere;line-height:1.2 }
+    .n8n-rail-row { flex-wrap:wrap;justify-content:center }
+    .n8n-rail-row > :first-child { width:100%;text-align:center }
+    .n8n-rail-row > :not(:first-child) { width:316px;box-sizing:border-box }
+    .n8n-event-heading { font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif; }
     .n8n-event-title { letter-spacing: 0; }
     .n8n-event-date {
-      color: #8f8998 !important;
       letter-spacing: .22em !important;
     }
     .n8n-event-welcome {
-      color: #a9a5ad !important;
       letter-spacing: 0 !important;
     }
     .n8n-watermark {
-      font-family: 'Jost', sans-serif !important;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif !important;
       font-style: normal !important;
       font-weight: 400;
       color: #ff3f0d !important;
@@ -79,7 +96,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     .n8n-icon-button,
     .n8n-secondary-button,
     .n8n-primary-button {
-      font-family: 'Jost', sans-serif !important;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif !important;
       border-radius: 8px !important;
       transition: transform .16s ease, border-color .16s ease, filter .16s ease;
     }
@@ -88,7 +105,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       background: rgba(23,16,32,.88) !important;
       border: 1px solid rgba(209,206,206,.18) !important;
       color: #d1cece !important;
-      box-shadow: 0 12px 30px rgba(5,2,10,.32), inset 0 1px 0 rgba(255,255,255,.035) !important;
+      box-shadow: 0 12px 30px rgba(5,2,10,.32) !important;
       backdrop-filter: blur(14px);
     }
     .n8n-icon-button:hover,
@@ -139,7 +156,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       box-shadow: 0 40px 100px rgba(5,2,10,.72), inset 0 1px 0 rgba(255,255,255,.035) !important;
     }
     .n8n-editor-title {
-      font-family: 'Jost', sans-serif !important;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif !important;
       font-style: normal !important;
       font-weight: 400 !important;
       color: #f5f3f7 !important;
@@ -181,6 +198,8 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       border-color: #ff5c20 !important;
       color: #fff !important;
     }
+    .n8n-editor [style*="background: rgb(239, 228, 201)"],
+    .n8n-guest-entry [style*="background: rgb(239, 228, 201)"],
     .n8n-editor [style*="background: rgb(58, 50, 38)"],
     .n8n-editor [style*="background:#3a3226"],
     .n8n-guest-entry [style*="background: rgb(58, 50, 38)"],
@@ -195,7 +214,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     .n8n-guest-entry [style*="background:#f2ecdc"] {
       background: #1b1529 !important;
       color: #8f8998 !important;
-      font-family: 'Jost', sans-serif !important;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif !important;
       font-style: normal !important;
     }
     .n8n-editor [style*="rgb(213, 200, 169)"],
@@ -268,7 +287,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       background: #1b1529;
       color: #d1cece;
       padding: 9px 12px;
-      font-family: 'Jost', sans-serif;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif;
       font-size: 13.5px;
       font-weight: 500;
       letter-spacing: 0;
@@ -396,7 +415,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       background: #1b1529;
       color: #d1cece;
       padding: 8px 11px;
-      font-family: 'Jost', sans-serif;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif;
       font-size: 13px;
       cursor: pointer;
     }
@@ -410,7 +429,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       background: #0e0918;
       color: #f5f3f7;
       padding: 11px 12px;
-      font-family: 'Jost', sans-serif;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif;
       font-size: 14px;
       line-height: 1.45;
       outline: none;
@@ -428,7 +447,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       background: #1b1529;
       color: #d1cece;
     }
-    .n8n-ai-draft span {
+    .n8n-ai-draft > span {
       color: #8f8998;
       font-size: 10px;
       font-weight: 500;
@@ -455,7 +474,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       background: #1b1529;
       color: #d1cece;
       padding: 9px 13px;
-      font-family: 'Jost', sans-serif;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif;
       font-size: 13.5px;
       font-weight: 500;
       cursor: pointer;
@@ -531,7 +550,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       border-color: var(--n8n-border) !important;
       color: var(--n8n-heading) !important;
       border-radius: 8px !important;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.025);
+      box-shadow: none;
     }
     .n8n-settings input::placeholder,
     .n8n-settings textarea::placeholder { color: #6f6978 !important; }
@@ -628,7 +647,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     .n8n-settings [style*="color:#a2564f"] { color: #ff7a73 !important; }
     .n8n-settings [style*="Cormorant Garamond"],
     .n8n-settings [style*="font-style: italic"] {
-      font-family: 'Jost', sans-serif !important;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif !important;
       font-style: normal !important;
     }
     .n8n-settings [style*="rgb(221, 210, 186)"],
@@ -700,7 +719,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       border-width: 1px !important;
       border-style: solid !important;
       border-radius: 8px !important;
-      font-family: 'Jost', sans-serif !important;
+      font-family: 'Proxima Nova','Segoe UI','Jost', sans-serif !important;
       font-size: 14px !important;
       font-weight: 500;
       letter-spacing: .025em !important;
@@ -719,7 +738,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
       background: linear-gradient(30deg, var(--n8n-orange), var(--n8n-red)) !important;
       border-color: #ff5c20 !important;
       color: #fff !important;
-      box-shadow: 0 5px 14px rgba(255,45,0,.18), inset 0 1px 0 rgba(255,255,255,.18);
+      box-shadow: 0 5px 14px rgba(255,45,0,.18);
     }
     .n8n-rotation-status {
       display: flex;
@@ -997,8 +1016,56 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     @container guest-photo (min-width: 700px) and (max-height: 485px) {
       .n8n-photo-crop-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
     }
-    @container guest-photo (max-height: 215px) {
-      .n8n-photo-editor { display: block; }
+    /* Fold covers and very short landscape screens. Keep the choices and
+       footer in view, and let only the middle crop list scroll. */
+    @container guest-prompt (max-height: 290px) or (max-width: 315px) {
+      .n8n-photo-prompt-card > div:last-child { padding: 8px !important; gap: 6px !important; }
+      .n8n-photo-prompt-card > div:last-child > div:first-child { gap: 6px !important; align-items: center !important; }
+      .n8n-photo-prompt-card > div:last-child > div:first-child strong { font-size: 16px !important; }
+      .n8n-photo-prompt-card > div:last-child > div:first-child button { width: 32px !important; height: 32px !important; }
+      .n8n-photo-prompt-card > div:last-child > div:nth-child(2) { gap: 6px !important; }
+      .n8n-photo-prompt-card > div:last-child > div:nth-child(2) button {
+        min-height: 44px !important; padding: 4px 6px !important; overflow-wrap: anywhere;
+      }
+      .n8n-photo-prompt-card > div:last-child > div:nth-child(2) strong { font-size: 14px !important; }
+      .n8n-photo-prompt-card > div:last-child > div:nth-child(2) span { display: none; }
+      .n8n-photo-prompt-card > div:last-child > button { min-height: 36px; padding: 6px !important; }
+    }
+    @container guest-photo (max-height: 275px) or (max-width: 300px) {
+      .n8n-photo-editor > div:nth-child(2) { gap: 5px !important; padding: 3px 7px !important; }
+      .n8n-photo-editor > div:nth-child(2) strong { font-size: 14px !important; }
+      .n8n-photo-editor > div:nth-child(2) button { width: 30px !important; height: 30px !important; }
+      .n8n-photo-editor .wed-scroll { flex: 1 1 auto; padding: 4px 6px !important; }
+      html.wg-guest .n8n-photo-editor > div:last-child {
+        display: grid !important; grid-template-columns: repeat(2, minmax(0,1fr));
+        padding: 4px 6px !important; gap: 4px !important;
+      }
+      html.wg-guest .n8n-photo-editor > div:last-child > div { display: none; }
+      html.wg-guest .n8n-photo-editor > div:last-child button {
+        padding: 3px !important; min-height: 34px; font-size: 12px !important; line-height: 1.1; overflow-wrap: anywhere;
+      }
+    }
+    @container guest-photo (min-width: 410px) and (max-height: 275px) {
+      html.wg-guest .n8n-photo-editor > div:last-child { grid-template-columns: 1fr 1fr .65fr 1.35fr; }
+    }
+    .n8n-photo-action svg { display: none; }
+    @container guest-photo (max-width: 409px) and (max-height: 275px) {
+      html.wg-guest .n8n-photo-editor > div:last-child { grid-template-columns: repeat(3,32px) minmax(0,1fr); }
+      .n8n-photo-action span { display: none; }
+      .n8n-photo-action svg { display: block; width: 18px; height: 18px; margin: auto; }
+      .n8n-photo-crop-card { padding: 3px; gap: 2px; }
+      .n8n-photo-crop-card > div:first-child strong { font-size: 12px !important; }
+      .n8n-photo-crop-card > div:first-child span { font-size: 9px !important; }
+      .n8n-photo-crop-stage { height: clamp(55px, calc(100cqh - 122px), 125px); }
+    }
+    @container guest-camera (max-height: 330px) or (max-width: 305px) {
+      html.wg-guest .n8n-selfie-camera > div { padding: 6px !important; gap: 5px !important; }
+      html.wg-guest .n8n-selfie-camera > div > div:first-child button { width: 30px !important; height: 30px !important; }
+      html.wg-guest .n8n-selfie-camera > div > div:last-child { gap: 5px !important; flex-wrap: nowrap; }
+      html.wg-guest .n8n-selfie-camera > div > div:last-child button { font-size: 13px !important; padding: 5px 8px !important; min-height: 35px; }
+    }
+    @container guest-camera (max-width: 499px) and (max-height: 330px) {
+      html.wg-guest .n8n-selfie-preview { max-width: clamp(52px, calc(100cqh - 102px), 100%); }
     }
     .n8n-wall-toast { bottom: 30px; }
     html.wg-guest .n8n-wall-toast {
@@ -1071,7 +1138,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) button:where(:not([role="switch"]):not([style*="border-width: medium"]):not([style*="border: none"]):not([style*="border:none"]):not(.n8n-message-preview)) {
       border-radius: 4px !important; border-color: #020203 !important; color: #cccdcf !important;
       background: linear-gradient(#2a2a2a 0, #1e1e1e 52%, #121212 100%) #121212 !important;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.075), inset 0 -1px 0 rgba(0,0,0,.5), 0 1px 1.5px rgba(0,0,0,.55) !important;
+      box-shadow: none !important;
       padding: 6px 11px !important; font-size: 13.75px !important; font-weight: 400 !important; letter-spacing: 0 !important;
     }
     html.in-studio.in-studio :is(.n8n-settings, .n8n-review-modal, .n8n-photo-editor) button:hover { border-color: #3a3b3d !important; filter: brightness(1.2); transform: none; }
@@ -1120,15 +1187,15 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
   </style>
 </helmet>
 
-<div class="n8n-shell" data-screen-label="Message wall" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:{{ stageBg }};transition:background .6s ease;font-family:'Jost',sans-serif">
+<div class="n8n-shell" data-screen-label="Message wall" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif">
 
-  <!-- ===== 16:9 LED STAGE (1920x1080, auto-scaled) ===== -->
-  <div class="n8n-stage" style="position:relative;width:1920px;height:1080px;flex:none;transform:scale({{ stageScale }});transform-origin:center center;overflow:hidden">
+  <!-- ===== LED STAGE (one uniform transform inside the selected output) ===== -->
+  <div class="n8n-stage" style="position:relative;width:{{ stageWidth }}px;height:{{ stageHeight }}px;--rise-distance:{{ riseDistance }}px;background:{{ stageBg }};transition:background .6s ease;flex:none;transform:scale({{ stageScale }});transform-origin:center center;overflow:hidden">
 
     <!-- ambient: drifting golden dust -->
     <div style="position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none">
       <sc-for list="{{ particles }}" as="p" hint-placeholder-count="8">
-        <div style="position:absolute;left:{{ p.left }}%;top:1160px;width:{{ p.size }}px;height:{{ p.size }}px;animation:rise {{ p.dur }}s linear {{ p.delay }}s infinite">
+        <div style="position:absolute;left:{{ p.left }}%;top:106%;width:{{ p.size }}px;height:{{ p.size }}px;animation:rise {{ p.dur }}s linear {{ p.delay }}s infinite">
           <div style="width:100%;height:100%;border-radius:50%;background:{{ p.bg }};box-shadow:0 0 {{ p.glow }}px 1px {{ p.glowC }};animation:twinkle {{ p.tw }}s ease-in-out {{ p.twd }}s infinite alternate"></div>
         </div>
       </sc-for>
@@ -1136,7 +1203,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     <!-- ambient: slow light sweep -->
     <div style="position:absolute;left:50%;top:42%;width:1500px;height:900px;margin-left:-750px;margin-top:-450px;background:radial-gradient(closest-side, {{ sweepC }}, transparent 70%);animation:sweepX 26s ease-in-out infinite alternate;z-index:1;pointer-events:none"></div>
     <!-- watermark monogram -->
-    <div class="n8n-watermark" style="position:absolute;left:0;right:0;top:50%;transform:translateY(-52%);text-align:center;font-family:'Jost',sans-serif;font-style:normal;font-size:520px;line-height:1;color:#ff3f0d;opacity:.022;z-index:2;pointer-events:none;white-space:nowrap">{{ monogram }}</div>
+    <div class="n8n-watermark" style="position:absolute;left:0;right:0;top:50%;transform:translateY(-52%);text-align:center;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-style:normal;font-size:520px;line-height:1;color:#ff3f0d;opacity:.022;z-index:2;pointer-events:none;white-space:nowrap">{{ monogram }}</div>
 
     <!-- optional alignment frame -->
     <sc-if value="{{ showStageFrame }}" hint-placeholder-val="">
@@ -1145,36 +1212,38 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     </sc-if>
 
     <!-- heading -->
+    <img loading="lazy" class="n8n-brand" src="{{ eventLogo }}" alt="">
     <div class="n8n-event-heading" style="position:absolute;top:{{ headTop }}px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:{{ headGap }}px;z-index:5">
-      <div class="n8n-event-date" style="font-size:{{ eyebrowSize }}px;letter-spacing:.22em;text-transform:uppercase;color:#8f8998;font-weight:400">{{ cfgDate }}</div>
-      <div style="display:flex;align-items:center;gap:22px">
+      <div class="n8n-event-date" style="font-size:{{ eyebrowSize }}px;letter-spacing:.22em;text-transform:uppercase;color:{{ subColor }};font-weight:400">{{ cfgDate }}</div>
+      <div class="n8n-title-row" ref="{{ fitTitle }}" style="display:flex;align-items:center;justify-content:center;gap:22px">
         <div style="width:72px;height:1px;background:linear-gradient(90deg,transparent,{{ accentStart }})"></div>
         <div style="width:10px;height:10px;border-radius:50%;background:{{ accentStart }};box-shadow:0 0 14px {{ accentStart }}80"></div>
-        <div class="n8n-event-title" style="font-family:{{ titleFont }};font-style:{{ titleStyle }};font-weight:{{ titleWeight }};font-size:{{ titleSize }}px;line-height:1.05;color:{{ titleColor }};white-space:nowrap">{{ cfgNames }}</div>
+        <div class="n8n-event-title" style="font-family:{{ titleFont }};font-style:{{ titleStyle }};font-weight:{{ titleWeight }};font-size:{{ titleSize }}px;line-height:1.05;color:{{ titleColor }}">{{ cfgNames }}</div>
         <div style="width:10px;height:10px;border-radius:50%;background:{{ accentEnd }};box-shadow:0 0 14px {{ accentEnd }}80"></div>
         <div style="width:72px;height:1px;background:linear-gradient(90deg,{{ accentEnd }},transparent)"></div>
       </div>
       <sc-if value="{{ showWelcome }}" hint-placeholder-val="{{ true }}">
-        <div class="n8n-event-welcome" style="font-family:'Jost',sans-serif;font-style:normal;font-size:19px;letter-spacing:0;font-weight:400;color:#a9a5ad">{{ cfgWelcome }}</div>
+        <div class="n8n-event-welcome" style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-style:normal;font-size:19px;letter-spacing:0;font-weight:400;color:{{ subColor }}">{{ cfgWelcome }}</div>
       </sc-if>
     </div>
 
     <!-- center: message cards -->
-    <div style="position:absolute;left:0;right:0;top:{{ centerTop }}px;bottom:96px;display:flex;align-items:center;justify-content:center;gap:46px;z-index:6">
+    <div style="position:absolute;left:0;right:0;top:{{ centerTop }}px;bottom:96px;display:flex;align-items:center;justify-content:center;z-index:6">
+      <div class="n8n-card-layout" style="display:flex;flex:none;flex-direction:{{ cardDirection }};align-items:center;justify-content:center;gap:{{ layoutGap }}px;transform:scale({{ cardScale }})">
 
       <sc-if value="{{ showEmpty }}" hint-placeholder-val="">
-        <div style="width:860px;height:420px;border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px">
-          <div style="font-family:'Jost',sans-serif;font-size:48px;font-weight:400;color:#f5f3f7">The guest book is open</div>
-          <div style="font-size:19px;letter-spacing:.06em;color:#8f8998">Pick up the pen. The first page is yours.</div>
+        <div style="width:910px;text-align:center;overflow-wrap:anywhere;text-wrap:balance;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px">
+          <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:48px;font-weight:400;color:{{ titleColor }}">{{ emptyTitle }}</div>
+          <div style="font-size:29px;line-height:1.35;color:{{ subColor }}">{{ audiencePrompt }}</div>
         </div>
       </sc-if>
 
       <!-- main cards (single: 1, grid: 4) -->
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:{{ cardGap }}px;max-width:1760px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:{{ cardGap }}px;width:{{ cardWidth }}px;flex:none">
         <sc-for list="{{ cards }}" as="card" hint-placeholder-count="1">
           <div style="width:{{ card.w }}px;flex:none;position:relative;transform:rotate({{ card.rot }}deg)">
             <sc-if value="{{ card.spotlight }}" hint-placeholder-val="">
-              <div style="position:absolute;top:-64px;left:50%;white-space:nowrap;font-family:'Jost',sans-serif;font-size:21px;letter-spacing:.34em;text-transform:uppercase;color:{{ accent }};animation:badgePop .7s ease both;z-index:7">✶ &nbsp;just arrived&nbsp; ✶</div>
+              <div style="position:absolute;top:-64px;left:50%;white-space:nowrap;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:21px;letter-spacing:.34em;text-transform:uppercase;color:{{ accent }};animation:badgePop .7s ease both;z-index:7">✶ &nbsp;just arrived&nbsp; ✶</div>
             </sc-if>
             <div style="animation:{{ card.anim }};position:relative;width:100%;height:{{ card.h }}px;background-image:{{ card.paperImg }};background-size:{{ card.paperSize }};background-position:center;background-color:{{ card.tintBg }};border-radius:6px;box-shadow:{{ card.shadow }};display:flex">
               <!-- washi tape -->
@@ -1183,10 +1252,10 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               <sc-if value="{{ card.isSide }}" hint-placeholder-val="">
                 <div style="width:{{ card.sideW }}px;flex:none;position:relative;overflow:hidden;border-radius:6px 0 0 6px;border-right:1px solid rgba(60,45,20,.08);background:{{ card.sidePanelBg }}">
                   <sc-if value="{{ card.sideImg }}" hint-placeholder-val="">
-                    <img src="{{ card.sideImg }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ card.sidePhotoPosition }};transform:scale({{ card.sidePhotoZoom }});transform-origin:{{ card.sidePhotoPosition }};pointer-events:none;user-select:none">
+                    <img loading="lazy" src="{{ card.sideImg }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ card.sidePhotoPosition }};transform:scale({{ card.sidePhotoZoom }});transform-origin:{{ card.sidePhotoPosition }};pointer-events:none;user-select:none">
                   </sc-if>
                   <sc-if value="{{ card.sideInitial }}" hint-placeholder-val="">
-                    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:{{ card.sideInitialSize }}px;color:{{ card.inkHex }};opacity:.75">{{ card.sideInitial }}</div>
+                    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:{{ card.sideInitialSize }}px;color:{{ card.inkHex }};opacity:.75">{{ card.sideInitial }}</div>
                   </sc-if>
                   <div style="position:absolute;inset:10px;border:1px solid rgba(255,255,255,.65);border-radius:3px;pointer-events:none"></div>
                 </div>
@@ -1202,34 +1271,34 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                     <div style="position:absolute;inset:0;background-image:url('{{ card.inkImg }}');background-size:contain;background-position:center;background-repeat:no-repeat;filter:{{ card.inkFilter }}"></div>
                   </sc-if>
                   <sc-if value="{{ card.hasText }}" hint-placeholder-val="{{ true }}">
-                    <div style="font-family:{{ card.font }};font-style:{{ card.fontStyle }};font-size:{{ card.textSize }}px;line-height:{{ card.textLineHeight }};color:{{ card.inkHex }};padding:{{ card.textPadTop }}px {{ card.textRightInset }}px 0 {{ card.textLeftInset }}px;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:0;animation:inkReveal 1.5s ease both">{{ card.text }}</div>
+                    <div style="font-family:{{ card.font }};font-style:{{ card.fontStyle }};font-weight:{{ card.textWeight }};text-align:{{ card.textAlign }};text-wrap:pretty;font-size:{{ card.textSize }}px;line-height:{{ card.textLineHeight }};color:{{ card.inkHex }};padding:{{ card.textPadTop }}px {{ card.textRightInset }}px 0 {{ card.textLeftInset }}px;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:0;animation:inkReveal 1.5s ease both">{{ card.text }}</div>
                   </sc-if>
                 </div>
                 <div style="flex:none;display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:10px">
                   <sc-if value="{{ card.chip }}" hint-placeholder-val="">
-                    <div style="font-family:'Jost',sans-serif;font-size:{{ card.chipSize }}px;letter-spacing:.14em;text-transform:uppercase;color:{{ card.chipFg }};background:{{ card.chipBg }};padding:5px 12px;border-radius:20px">via {{ card.chip }}</div>
+                    <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:{{ card.chipSize }}px;letter-spacing:.14em;text-transform:uppercase;color:{{ card.chipFg }};background:{{ card.chipBg }};padding:5px 12px;border-radius:20px">via {{ card.chip }}</div>
                   </sc-if>
                   <sc-if value="{{ card.circleImg }}" hint-placeholder-val="">
                     <div style="position:relative;width:{{ card.circleSize }}px;height:{{ card.circleSize }}px;flex:none;overflow:hidden;border-radius:50%;border:3px solid rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(60,45,20,.28)">
-                      <img src="{{ card.circleImg }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ card.circlePhotoPosition }};transform:scale({{ card.circlePhotoZoom }});transform-origin:{{ card.circlePhotoPosition }};pointer-events:none;user-select:none">
+                      <img loading="lazy" src="{{ card.circleImg }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ card.circlePhotoPosition }};transform:scale({{ card.circlePhotoZoom }});transform-origin:{{ card.circlePhotoPosition }};pointer-events:none;user-select:none">
                     </div>
                   </sc-if>
                   <sc-if value="{{ card.circleInitial }}" hint-placeholder-val="">
-                    <div style="width:{{ card.circleSize }}px;height:{{ card.circleSize }}px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:{{ card.avatarBg }};border:2px solid rgba(255,255,255,.9);box-shadow:0 3px 10px rgba(60,45,20,.2);font-family:'Cormorant Garamond',serif;font-style:italic;font-size:{{ card.avatarFont }}px;color:{{ card.inkHex }}">{{ card.circleInitial }}</div>
+                    <div style="width:{{ card.circleSize }}px;height:{{ card.circleSize }}px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:{{ card.avatarBg }};border:2px solid rgba(255,255,255,.9);box-shadow:0 3px 10px rgba(60,45,20,.2);font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:{{ card.avatarFont }}px;color:{{ card.inkHex }}">{{ card.circleInitial }}</div>
                   </sc-if>
-                  <div style="font-family:'Caveat',cursive;font-size:{{ card.nameSize }}px;color:{{ card.inkHex }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">— {{ card.name }}</div>
+                  <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:{{ card.nameSize }}px;color:{{ card.inkHex }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">— {{ card.name }}</div>
                 </div>
                 <!-- guest book page stamp -->
                 <div style="position:absolute;left:16px;bottom:12px;width:{{ card.stampSize }}px;height:{{ card.stampSize }}px;border:1.5px dashed {{ card.inkHex }};border-radius:50%;opacity:.34;transform:rotate(-11deg);display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">
-                  <span style="font-family:'Jost',sans-serif;font-size:{{ card.stampNoteSize }}px;letter-spacing:.14em;color:{{ card.inkHex }};line-height:1">PAGE</span>
-                  <span style="font-family:'Caveat',cursive;font-size:{{ card.stampNumSize }}px;line-height:1.05;color:{{ card.inkHex }}">{{ card.stampNo }}</span>
+                  <span style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:{{ card.stampNoteSize }}px;letter-spacing:.14em;color:{{ card.inkHex }};line-height:1">PAGE</span>
+                  <span style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:{{ card.stampNumSize }}px;line-height:1.05;color:{{ card.inkHex }}">{{ card.stampNo }}</span>
                 </div>
               </div>
               <!-- polaroid selfie -->
               <sc-if value="{{ card.polaroid }}" hint-placeholder-val="">
                 <div style="position:absolute;top:-30px;right:26px;transform:rotate(3.5deg);background:{{ card.polaroidBg }};padding:9px 9px 30px;box-shadow:0 14px 30px rgba(20,14,6,.35);border-radius:2px;z-index:5">
                   <div style="position:relative;width:{{ card.polW }}px;height:{{ card.polW }}px;overflow:hidden">
-                    <img src="{{ card.selfie }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ card.polaroidPhotoPosition }};transform:scale({{ card.polaroidPhotoZoom }});transform-origin:{{ card.polaroidPhotoPosition }};pointer-events:none;user-select:none">
+                    <img loading="lazy" src="{{ card.selfie }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ card.polaroidPhotoPosition }};transform:scale({{ card.polaroidPhotoZoom }});transform-origin:{{ card.polaroidPhotoPosition }};pointer-events:none;user-select:none">
                   </div>
                 </div>
               </sc-if>
@@ -1240,7 +1309,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
 
       <!-- featured mode: up-next rail -->
       <sc-if value="{{ showRail }}" hint-placeholder-val="">
-        <div style="width:330px;flex:none;display:flex;flex-direction:column;gap:16px">
+        <div class="{{ railClass }}" style="width:{{ railWidth }}px;flex:none;display:flex;flex-direction:{{ railDirection }};gap:16px">
           <div style="font-size:15px;letter-spacing:.3em;text-transform:uppercase;color:{{ subColor }};padding-left:4px">Up next</div>
           <sc-for list="{{ railCards }}" as="mini" hint-placeholder-count="3">
             <div style="position:relative;height:150px;background-image:{{ mini.paperImg }};background-size:{{ mini.paperSize }};background-position:center;background-color:{{ mini.tintBg }};border-radius:5px;box-shadow:{{ mini.shadow }};padding:16px 18px;display:flex;flex-direction:column;transform:rotate({{ mini.rot }}deg);animation:fadeIn .5s ease both">
@@ -1252,11 +1321,12 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                   <div style="font-family:{{ mini.font }};font-style:{{ mini.fontStyle }};font-size:19px;line-height:{{ mini.textLineHeight }};color:{{ mini.inkHex }};padding-left:{{ mini.textLeftInset }}px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden">{{ mini.text }}</div>
                 </sc-if>
               </div>
-              <div style="font-family:'Caveat',cursive;font-size:20px;color:{{ mini.inkHex }};text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">— {{ mini.name }}</div>
+              <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:17px;color:{{ mini.inkHex }};text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">— {{ mini.name }}</div>
             </div>
           </sc-for>
         </div>
       </sc-if>
+      </div>
     </div>
 
     <!-- The invitation fills the stage and leaves the message layout intact. -->
@@ -1273,25 +1343,29 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
           </sc-for>
         </div>
       </sc-if>
-      <div style="font-size:18px;letter-spacing:.1em;text-transform:uppercase;color:#8f8998">{{ counterText }}</div>
+      <div style="font-size:18px;letter-spacing:.1em;text-transform:uppercase;color:{{ subColor }}">{{ counterText }}</div>
     </div>
   </div>
 
   <!-- ===== QR GUEST ENTRY ===== -->
   <sc-if value="{{ guestMode }}" hint-placeholder-val="">
-    <div class="n8n-guest-entry" data-screen-label="Guest entry" style="position:fixed;inset:0;z-index:100;background:#0e0918;color:#d1cece;font-family:'Jost',sans-serif;overflow:auto">
+    <div class="n8n-guest-entry" data-screen-label="Guest entry" style="position:fixed;inset:0;z-index:100;background:#0e0918;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;overflow:auto">
       <div style="min-height:100%;display:flex;flex-direction:column">
         <div style="flex:none;background:{{ stageBg }};color:{{ titleColor }};padding:22px 18px 18px;box-shadow:0 8px 24px rgba(40,30,15,.18)">
-          <div style="max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:10px">
+          <div style="max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere">
+            <img loading="lazy" src="{{ eventLogo }}" alt="" style="width:100px;height:46px;object-fit:contain;object-position:left">
             <div style="font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:{{ subColor }}">{{ guestSyncText }}</div>
             <div style="font-family:{{ titleFont }};font-style:{{ titleStyle }};font-size:42px;line-height:1.05;color:{{ titleColor }}">{{ cfgNames }}</div>
-            <div style="font-family:'Jost',sans-serif;font-style:normal;font-size:20px;color:{{ subColor }}">Leave a note for the LED wedding wall</div>
+            <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-style:normal;font-size:20px;color:{{ subColor }}">{{ audiencePrompt }}</div>
+            <sc-if value="{{ guestWelcome }}" hint-placeholder-val="">
+              <div style="font-size:15px;color:{{ subColor }}">{{ cfgWelcome }}</div>
+            </sc-if>
           </div>
         </div>
         <div style="flex:1;max-width:820px;width:100%;box-sizing:border-box;margin:0 auto;padding:18px;display:flex;flex-direction:column;gap:14px">
           <div style="display:flex;gap:8px;flex-wrap:wrap;padding-bottom:2px">
             <sc-for list="{{ guestTabs }}" as="tb" hint-placeholder-count="3">
-              <button onClick="{{ tb.onPick }}" style="border:1px solid {{ tb.ring }};background:{{ tb.bg }};color:{{ tb.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.04em;padding:11px 16px;border-radius:22px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap"><span>{{ tb.icon }}</span>{{ tb.label }}</button>
+              <button onClick="{{ tb.onPick }}" style="border:1px solid {{ tb.ring }};background:{{ tb.bg }};color:{{ tb.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.04em;padding:11px 16px;border-radius:22px;cursor:pointer;display:flex;align-items:center;gap:7px;white-space:nowrap"><span>{{ tb.icon }}</span>{{ tb.label }}</button>
             </sc-for>
           </div>
 
@@ -1300,7 +1374,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               <span>Your name</span>
               <strong style="color:#ff6a2b;font-size:10px;font-weight:500;letter-spacing:.12em">Required</strong>
             </span>
-            <input class="n8n-name-input" ref="{{ setPadNameInput }}" value="{{ padName }}" onInput="{{ onPadName }}" maxLength="40" required="{{ true }}" aria-required="true" aria-invalid="{{ nameInvalid }}" placeholder="Enter your name(s)" autocomplete="name" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:13px 14px;font-family:'Jost',sans-serif;font-size:17px;color:#3a3226;outline:none">
+            <input class="n8n-name-input" ref="{{ setPadNameInput }}" value="{{ padName }}" onInput="{{ onPadName }}" maxLength="40" required="{{ true }}" aria-required="true" aria-invalid="{{ nameInvalid }}" placeholder="Enter your name(s)" autocomplete="name" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:13px 14px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:17px;color:#3a3226;outline:none">
             <sc-if value="{{ nameError }}" hint-placeholder-val="">
               <span role="alert" style="font-size:13px;line-height:1.4;color:#ff9b84">{{ nameError }}</span>
             </sc-if>
@@ -1317,13 +1391,13 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                 <button onClick="{{ t.onPick }}" title="{{ t.name }}" style="width:28px;height:28px;border-radius:7px;cursor:pointer;background:{{ t.bg }};border:2px solid {{ t.ring }}"></button>
               </sc-for>
               <div style="flex:1"></div>
-              <button onClick="{{ undoStroke }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;padding:8px 12px;border-radius:9px;cursor:pointer">Undo</button>
-              <button onClick="{{ clearPad }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;padding:8px 12px;border-radius:9px;cursor:pointer">Clear</button>
+              <button onClick="{{ undoStroke }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:8px 12px;border-radius:9px;cursor:pointer">Undo</button>
+              <button onClick="{{ clearPad }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:8px 12px;border-radius:9px;cursor:pointer">Clear</button>
             </div>
             <div style="position:relative;height:min(58vh,460px);min-height:320px;border-radius:12px;overflow:hidden;background-image:{{ padPaperImg }};background-color:{{ padPaperBg }};box-shadow:inset 0 0 0 1px rgba(60,45,20,.12), inset 0 2px 14px rgba(60,45,20,.08)">
               <canvas ref="{{ setPadCanvas }}" width="1280" height="740" onPointerDown="{{ padDown }}" onPointerMove="{{ padMove }}" onPointerUp="{{ padUp }}" onPointerCancel="{{ padUp }}" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair"></canvas>
               <sc-if value="{{ padHintShow }}" hint-placeholder-val="{{ true }}">
-                <div style="position:absolute;left:0;right:0;top:44%;text-align:center;pointer-events:none;font-family:'Caveat',cursive;font-size:36px;color:rgba(90,75,50,.32)">write your message here...</div>
+                <div style="position:absolute;left:0;right:0;top:44%;text-align:center;pointer-events:none;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:27px;color:rgba(90,75,50,.42)">write your message here...</div>
               </sc-if>
             </div>
           </sc-if>
@@ -1377,7 +1451,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                   </div>
 
                   <div class="n8n-ai-field">
-                    <span class="n8n-ai-label">How do you know the couple?</span>
+                    <span class="n8n-ai-label">{{ relationshipPrompt }}</span>
                     <div class="n8n-ai-options">
                       <sc-for list="{{ aiRelationshipPills }}" as="p" hint-placeholder-count="4">
                         <button class="n8n-ai-option" onClick="{{ p.onPick }}" style="border-color:{{ p.ring }};background:{{ p.bg }};color:{{ p.fg }}">{{ p.label }}</button>
@@ -1442,36 +1516,36 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <sc-if value="{{ padSelfie }}" hint-placeholder-val="">
               <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#171020;border:1px solid #393247;border-radius:10px;padding:10px">
                 <div style="position:relative;width:68px;height:68px;flex:none;overflow:hidden;border-radius:8px;border:2px solid #f5f3f7;box-shadow:0 8px 22px rgba(5,2,10,.35)">
-                  <img src="{{ padSelfie }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ padPhotoPosition }};transform:scale({{ padPhotoZoom }});transform-origin:{{ padPhotoPosition }};pointer-events:none;user-select:none">
+                  <img loading="lazy" src="{{ padSelfie }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ padPhotoPosition }};transform:scale({{ padPhotoZoom }});transform-origin:{{ padPhotoPosition }};pointer-events:none;user-select:none">
                 </div>
                 <div style="min-width:0;display:flex;flex:1;flex-direction:column;gap:3px">
                   <strong style="font-size:14px;font-weight:500;color:#f5f3f7">Photo ready</strong>
                   <span style="font-size:12.5px;color:#8f8998">Three LED crops are saved with your note.</span>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-                  <button onClick="{{ openPhotoEditor }}" style="border:1px solid #ff5c20;background:#2a1722;color:#f5f3f7;font-family:'Jost',sans-serif;font-size:13px;padding:8px 10px;border-radius:8px;cursor:pointer">Frame all 3</button>
-                  <button onClick="{{ pickFile }}" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Jost',sans-serif;font-size:13px;padding:8px 10px;border-radius:8px;cursor:pointer">Change</button>
-                  <button onClick="{{ removeSelfie }}" title="Remove photo" aria-label="Remove photo" style="width:36px;height:36px;flex:none;border:1px solid #74343e;background:#241018;color:#ff9b94;font-family:'Jost',sans-serif;font-size:18px;border-radius:8px;cursor:pointer">x</button>
+                  <button onClick="{{ openPhotoEditor }}" style="border:1px solid #ff5c20;background:#2a1722;color:#f5f3f7;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:8px 10px;border-radius:8px;cursor:pointer">Frame all 3</button>
+                  <button onClick="{{ pickFile }}" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:8px 10px;border-radius:8px;cursor:pointer">Change</button>
+                  <button onClick="{{ removeSelfie }}" title="Remove photo" aria-label="Remove photo" style="width:36px;height:36px;flex:none;border:1px solid #74343e;background:#241018;color:#ff9b94;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:18px;border-radius:8px;cursor:pointer">x</button>
                 </div>
               </div>
             </sc-if>
-            <button onClick="{{ submitPad }}" style="border:none;cursor:{{ submitCursor }};opacity:{{ submitOpacity }};background:{{ accent }};color:#241b0d;font-family:'Jost',sans-serif;font-weight:600;font-size:18px;letter-spacing:.05em;padding:16px 12px;border-radius:14px;box-shadow:0 12px 26px rgba(60,45,20,.2)">{{ guestNoteSubmitLabel }}</button>
+            <button onClick="{{ submitPad }}" style="border:none;cursor:{{ submitCursor }};opacity:{{ submitOpacity }};background:{{ accent }};color:#241b0d;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:18px;letter-spacing:.05em;padding:16px 12px;border-radius:14px;box-shadow:0 12px 26px rgba(60,45,20,.2)">{{ guestNoteSubmitLabel }}</button>
           </sc-if>
 
           <sc-if value="{{ tabPhone }}" hint-placeholder-val="">
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ phoneSubtabs }}" as="st" hint-placeholder-count="2">
-                <button onClick="{{ st.onPick }}" style="border:1px solid {{ st.ring }};background:{{ st.bg }};color:{{ st.fg }};font-family:'Jost',sans-serif;font-size:13.5px;letter-spacing:.08em;padding:9px 16px;border-radius:18px;cursor:pointer">{{ st.label }}</button>
+                <button onClick="{{ st.onPick }}" style="border:1px solid {{ st.ring }};background:{{ st.bg }};color:{{ st.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13.5px;letter-spacing:.08em;padding:9px 16px;border-radius:18px;cursor:pointer">{{ st.label }}</button>
               </sc-for>
             </div>
             <div style="background:{{ phoneChatBg }};border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:240px">
-              <div style="font-size:14px;color:#5f5340">Send a phone-style note directly to the wall from this prototype.</div>
-              <textarea value="{{ phoneInput }}" onInput="{{ onPhoneInput }}" maxLength="240" placeholder="Write a message..." style="min-height:150px;border:1px solid rgba(60,45,20,.15);background:#fff;border-radius:16px;padding:14px 15px;font-family:'Jost',sans-serif;font-size:17px;line-height:1.45;color:#2c261b;outline:none;resize:vertical"></textarea>
-              <button onClick="{{ phoneSend }}" style="border:none;background:{{ phoneAccent }};color:#fff;font-family:'Jost',sans-serif;font-weight:600;font-size:17px;letter-spacing:.05em;padding:15px 12px;border-radius:14px;cursor:{{ guestPhoneCursor }};opacity:{{ guestPhoneOpacity }}">{{ guestPhoneSubmitLabel }}</button>
+              <div style="font-size:14px;color:#5f5340">Write your note here, or send it from the app on your phone.</div>
+              <textarea value="{{ phoneInput }}" onInput="{{ onPhoneInput }}" maxLength="240" placeholder="Write a message..." style="min-height:150px;border:1px solid rgba(60,45,20,.15);background:#fff;border-radius:16px;padding:14px 15px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:17px;line-height:1.45;color:#2c261b;outline:none;resize:vertical"></textarea>
+              <button onClick="{{ phoneSend }}" style="border:none;background:{{ phoneAccent }};color:#fff;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:17px;letter-spacing:.05em;padding:15px 12px;border-radius:14px;cursor:{{ guestPhoneCursor }};opacity:{{ guestPhoneOpacity }}">{{ guestPhoneSubmitLabel }}</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ phoneLinks }}" as="lnk" hint-placeholder-count="2">
-                <a href="{{ lnk.href }}" target="_blank" style="flex:1;min-width:150px;text-align:center;background:{{ lnk.bg }};color:#fff;text-decoration:none;font-family:'Jost',sans-serif;font-weight:600;font-size:14px;letter-spacing:.04em;padding:13px 12px;border-radius:12px">{{ lnk.label }}</a>
+                <a href="{{ lnk.href }}" target="_blank" style="flex:1;min-width:150px;text-align:center;background:{{ lnk.bg }};color:#fff;text-decoration:none;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:14px;letter-spacing:.04em;padding:13px 12px;border-radius:12px">{{ lnk.label }}</a>
               </sc-for>
             </div>
           </sc-if>
@@ -1506,9 +1580,9 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
   </sc-if>
 
   <sc-if value="{{ showPresentBtn }}" hint-placeholder-val="{{ true }}">
-    <button class="n8n-secondary-button" onClick="{{ togglePresentMenu }}" title="Present" style="position:fixed;top:16px;right:16px;z-index:40;height:42px;border:1px solid rgba(209,206,206,.18);background:rgba(23,16,32,.88);color:#d1cece;font-family:'Jost',sans-serif;font-weight:400;font-size:14px;letter-spacing:0;padding:0 15px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:9px;box-shadow:0 12px 30px rgba(5,2,10,.32)"><span style="font-size:14px;color:#ff6a2b">▶</span> Present</button>
+    <button class="n8n-secondary-button" onClick="{{ togglePresentMenu }}" title="Present" style="position:fixed;top:16px;right:16px;z-index:40;height:42px;border:1px solid rgba(209,206,206,.18);background:rgba(23,16,32,.88);color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:400;font-size:14px;letter-spacing:0;padding:0 15px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:9px;box-shadow:0 12px 30px rgba(5,2,10,.32)"><span style="font-size:14px;color:#ff6a2b">▶</span> Present</button>
     <sc-if value="{{ presentMenuOpen }}" hint-placeholder-val="">
-      <div class="n8n-popover" style="position:fixed;top:66px;right:16px;z-index:45;width:min(340px,calc(100vw - 32px));background:#171020;color:#d1cece;border:1px solid #393247;border-radius:12px;box-shadow:0 28px 72px rgba(5,2,10,.68);padding:14px;font-family:'Jost',sans-serif;display:flex;flex-direction:column;gap:10px">
+      <div class="n8n-popover" style="position:fixed;top:66px;right:16px;z-index:45;width:min(340px,calc(100vw - 32px));background:#171020;color:#d1cece;border:1px solid #393247;border-radius:12px;box-shadow:0 28px 72px rgba(5,2,10,.68);padding:14px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div style="display:flex;flex-direction:column;gap:2px">
             <span style="font-size:15px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#f5f3f7">Present</span>
@@ -1516,16 +1590,16 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
           </div>
           <button onClick="{{ closePresentMenu }}" style="width:32px;height:32px;border-radius:8px;border:1px solid #393247;background:#1b1529;color:#8f8998;font-size:16px;cursor:pointer;flex:none">✕</button>
         </div>
-        <button class="n8n-primary-button" onClick="{{ openLedDisplay }}" style="border:1px solid #ff5c20;background:linear-gradient(30deg,#fd8925,#ff0c00);color:#fff;font-family:'Jost',sans-serif;font-size:14px;font-weight:500;letter-spacing:0;padding:12px 13px;border-radius:8px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px"><span>Audience display</span><span style="font-size:12px;font-weight:400;opacity:.9">Open a clean LED/projector window</span></button>
-        <button onClick="{{ copyLedLink }}" style="border:1px solid #393247;background:#1b1529;color:#d1cece;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:0;padding:12px 13px;border-radius:8px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px"><span>Copy display link</span><span style="font-size:12px;color:#8f8998">Use if the output machine is separate</span></button>
-        <a href="./quiz.html?view=host" target="_blank" style="border:1px solid #393247;background:#1b1529;color:#d1cece;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:0;padding:12px 13px;border-radius:8px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;text-decoration:none"><span>Quiz</span><span style="font-size:12px;color:#8f8998">Set the questions and run the live quiz</span></a>
-        <button onClick="{{ openSettingsFromPresent }}" style="border:1px solid #393247;background:transparent;color:#d1cece;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:0;padding:11px 13px;border-radius:8px;cursor:pointer;text-align:left">Presentation settings</button>
+        <button class="n8n-primary-button" onClick="{{ openLedDisplay }}" style="border:1px solid #ff5c20;background:linear-gradient(30deg,#fd8925,#ff0c00);color:#fff;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;font-weight:500;letter-spacing:0;padding:12px 13px;border-radius:8px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px"><span>Audience display</span><span style="font-size:12px;font-weight:400;opacity:.9">Open a clean LED/projector window</span></button>
+        <button onClick="{{ copyLedLink }}" style="border:1px solid #393247;background:#1b1529;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:0;padding:12px 13px;border-radius:8px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px"><span>Copy display link</span><span style="font-size:12px;color:#8f8998">Use if the output machine is separate</span></button>
+        <a href="./quiz.html?view=host" target="_blank" style="border:1px solid #393247;background:#1b1529;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:0;padding:12px 13px;border-radius:8px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;text-decoration:none"><span>Quiz</span><span style="font-size:12px;color:#8f8998">Set the questions and run the live quiz</span></a>
+        <button onClick="{{ openSettingsFromPresent }}" style="border:1px solid #393247;background:transparent;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:0;padding:11px 13px;border-radius:8px;cursor:pointer;text-align:left">Presentation settings</button>
       </div>
     </sc-if>
   </sc-if>
 
   <sc-if value="{{ showWriteBtn }}" hint-placeholder-val="{{ true }}">
-    <button class="n8n-primary-button" onClick="{{ openPad }}" style="position:fixed;right:24px;bottom:24px;z-index:40;border:1px solid #ff5c20;cursor:pointer;background:linear-gradient(30deg,#fd8925,#ff0c00);color:#fff;font-family:'Jost',sans-serif;font-weight:500;font-size:16px;letter-spacing:0;padding:14px 20px;border-radius:8px;display:flex;align-items:center;gap:9px;animation:n8nCtaPulse 3s ease-in-out infinite" style-hover="transform:translateY(-2px)"><span style="font-size:18px">✎</span> Leave a note</button>
+    <button class="n8n-primary-button" onClick="{{ openPad }}" style="position:fixed;right:24px;bottom:24px;z-index:40;border:1px solid #ff5c20;cursor:pointer;background:linear-gradient(30deg,#fd8925,#ff0c00);color:#fff;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:500;font-size:16px;letter-spacing:0;padding:14px 20px;border-radius:8px;display:flex;align-items:center;gap:9px;animation:n8nCtaPulse 3s ease-in-out infinite" style-hover="transform:translateY(-2px)"><span style="font-size:18px">✎</span> Leave a note</button>
   </sc-if>
 
   <!-- ===== GUEST WRITING PAD ===== -->
@@ -1535,19 +1609,19 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
         <!-- header -->
         <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none">
           <div style="display:flex;flex-direction:column;gap:2px">
-            <div class="n8n-editor-title" style="font-family:'Jost',sans-serif;font-size:30px;font-weight:400;color:#f5f3f7;line-height:1.1">A note for {{ cfgNames }}</div>
+            <div class="n8n-editor-title" style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:30px;font-weight:400;color:#f5f3f7;line-height:1.1">A note for {{ cfgNames }}</div>
             <div style="font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#8f8998">{{ padSubtitle }}</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
             <sc-for list="{{ padTabs }}" as="tb" hint-placeholder-count="3">
-              <button onClick="{{ tb.onPick }}" style="border:1px solid {{ tb.ring }};background:{{ tb.bg }};color:{{ tb.fg }};font-family:'Jost',sans-serif;font-size:15px;letter-spacing:.05em;padding:11px 18px;border-radius:24px;cursor:pointer;display:flex;align-items:center;gap:8px"><span style="font-size:17px">{{ tb.icon }}</span>{{ tb.label }}</button>
+              <button onClick="{{ tb.onPick }}" style="border:1px solid {{ tb.ring }};background:{{ tb.bg }};color:{{ tb.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:15px;letter-spacing:.05em;padding:11px 18px;border-radius:24px;cursor:pointer;display:flex;align-items:center;gap:8px"><span style="font-size:17px">{{ tb.icon }}</span>{{ tb.label }}</button>
             </sc-for>
             <button onClick="{{ closePad }}" style="width:44px;height:44px;border-radius:8px;border:1px solid #393247;background:#171020;color:#8f8998;font-size:22px;cursor:pointer;flex:none;margin-left:6px" style-hover="background:#21172f">✕</button>
           </div>
         </div>
 
         <sc-if value="{{ noChannels }}" hint-placeholder-val="">
-          <div style="flex:1;display:flex;align-items:center;justify-content:center;font-family:'Jost',sans-serif;font-style:normal;font-size:20px;color:#8f8998">All guest channels are switched off. Enable one in settings.</div>
+          <div style="flex:1;display:flex;align-items:center;justify-content:center;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-style:normal;font-size:20px;color:#8f8998">All guest channels are switched off. Enable one in settings.</div>
         </sc-if>
 
         <!-- == TAB: HANDWRITE == -->
@@ -1574,46 +1648,46 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               </sc-for>
             </div>
             <div style="flex:1"></div>
-            <button onClick="{{ undoStroke }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.08em;padding:9px 16px;border-radius:9px;cursor:pointer" style-hover="background:#efe8d6">⟲ Undo</button>
-            <button onClick="{{ clearPad }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.08em;padding:9px 16px;border-radius:9px;cursor:pointer" style-hover="background:#efe8d6">Clear</button>
+            <button onClick="{{ undoStroke }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.08em;padding:9px 16px;border-radius:9px;cursor:pointer" style-hover="background:#efe8d6">⟲ Undo</button>
+            <button onClick="{{ clearPad }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.08em;padding:9px 16px;border-radius:9px;cursor:pointer" style-hover="background:#efe8d6">Clear</button>
           </div>
           <div style="flex:1;min-height:0;display:flex;gap:20px">
             <div style="flex:1;min-width:0;position:relative;border-radius:12px;overflow:hidden;background-image:{{ padPaperImg }};background-color:{{ padPaperBg }};box-shadow:inset 0 0 0 1px rgba(60,45,20,.12), inset 0 2px 14px rgba(60,45,20,.08)">
               <canvas ref="{{ setPadCanvas }}" width="1280" height="740" onPointerDown="{{ padDown }}" onPointerMove="{{ padMove }}" onPointerUp="{{ padUp }}" onPointerCancel="{{ padUp }}" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair"></canvas>
               <sc-if value="{{ padHintShow }}" hint-placeholder-val="{{ true }}">
-                <div style="position:absolute;left:0;right:0;top:44%;text-align:center;pointer-events:none;font-family:'Caveat',cursive;font-size:40px;color:rgba(90,75,50,.32)">write your message here…</div>
+                <div style="position:absolute;left:0;right:0;top:44%;text-align:center;pointer-events:none;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:30px;color:rgba(90,75,50,.42)">write your message here…</div>
               </sc-if>
             </div>
             <div style="width:300px;flex:none;display:flex;flex-direction:column;gap:14px">
               <div style="display:flex;flex-direction:column;gap:7px">
                 <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">From</span>
-                <input value="{{ padName }}" onInput="{{ onPadName }}" maxLength="40" placeholder="Your name(s)" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:13px 14px;font-family:'Jost',sans-serif;font-size:17px;color:#3a3226;outline:none">
+                <input value="{{ padName }}" onInput="{{ onPadName }}" maxLength="40" placeholder="Your name(s)" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:13px 14px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:17px;color:#3a3226;outline:none">
               </div>
               <div style="display:flex;flex-direction:column;gap:7px">
                 <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">Selfie (optional)</span>
                 <sc-if value="{{ padSelfie }}" hint-placeholder-val="">
                   <div style="display:flex;align-items:center;gap:12px">
-                    <img src="{{ padSelfie }}" alt="Attached selfie" style="width:86px;height:86px;flex:none;border-radius:12px;object-fit:cover;border:3px solid #fffdf6;box-shadow:0 4px 12px rgba(60,45,20,.25)">
+                    <img loading="lazy" src="{{ padSelfie }}" alt="Attached selfie" style="width:86px;height:86px;flex:none;border-radius:12px;object-fit:cover;border:3px solid #fffdf6;box-shadow:0 4px 12px rgba(60,45,20,.25)">
                     <div style="display:flex;flex-direction:column;gap:8px">
-                      <button onClick="{{ openPhotoEditor }}" style="border:1px solid #a07f3a;background:#efe4c9;color:#3a3226;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Frame all 3</button>
-                      <button onClick="{{ openCam }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Retake</button>
-                      <button onClick="{{ pickFile }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Upload</button>
-                      <button onClick="{{ removeSelfie }}" style="border:1px solid #ddd2ba;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Remove</button>
+                      <button onClick="{{ openPhotoEditor }}" style="border:1px solid #a07f3a;background:#efe4c9;color:#3a3226;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Frame all 3</button>
+                      <button onClick="{{ openCam }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Retake</button>
+                      <button onClick="{{ pickFile }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Upload</button>
+                      <button onClick="{{ removeSelfie }}" style="border:1px solid #ddd2ba;background:transparent;color:#a2564f;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Remove</button>
                     </div>
                   </div>
                 </sc-if>
                 <sc-if value="{{ noPadSelfie }}" hint-placeholder-val="{{ true }}">
                   <div style="display:flex;gap:8px">
-                    <button onClick="{{ openCam }}" style="flex:1;border:2px dashed #d5c8a9;background:#fffdf6;color:#8a7d63;font-family:'Jost',sans-serif;font-size:14.5px;letter-spacing:.03em;padding:18px 6px;border-radius:12px;cursor:pointer" style-hover="border-color:#a07f3a;color:#a07f3a">Take a selfie</button>
-                    <button onClick="{{ pickFile }}" style="flex:1;border:2px dashed #d5c8a9;background:#fffdf6;color:#8a7d63;font-family:'Jost',sans-serif;font-size:14.5px;letter-spacing:.03em;padding:18px 6px;border-radius:12px;cursor:pointer" style-hover="border-color:#a07f3a;color:#a07f3a">Upload a photo</button>
+                    <button onClick="{{ openCam }}" style="flex:1;border:2px dashed #d5c8a9;background:#fffdf6;color:#8a7d63;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14.5px;letter-spacing:.03em;padding:18px 6px;border-radius:12px;cursor:pointer" style-hover="border-color:#a07f3a;color:#a07f3a">Take a selfie</button>
+                    <button onClick="{{ pickFile }}" style="flex:1;border:2px dashed #d5c8a9;background:#fffdf6;color:#8a7d63;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14.5px;letter-spacing:.03em;padding:18px 6px;border-radius:12px;cursor:pointer" style-hover="border-color:#a07f3a;color:#a07f3a">Upload a photo</button>
                   </div>
                 </sc-if>
               </div>
               <sc-if value="{{ moderationOn }}" hint-placeholder-val="">
-                <div style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:15px;line-height:1.45;color:#8a7d63;background:#f2ecdc;border-radius:10px;padding:10px 12px">Notes are checked by the host before they appear on the big screen.</div>
+                <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;line-height:1.45;color:#8a7d63;background:#f2ecdc;border-radius:10px;padding:10px 12px">Notes are checked by the host before they appear on the big screen.</div>
               </sc-if>
               <div style="flex:1"></div>
-              <button onClick="{{ submitPad }}" style="border:none;cursor:{{ submitCursor }};opacity:{{ submitOpacity }};background:{{ accent }};color:#241b0d;font-family:'Jost',sans-serif;font-weight:600;font-size:19px;letter-spacing:.05em;padding:17px 12px;border-radius:14px;box-shadow:0 12px 26px rgba(60,45,20,.25)">Add to the wall</button>
+              <button onClick="{{ submitPad }}" style="border:none;cursor:{{ submitCursor }};opacity:{{ submitOpacity }};background:{{ accent }};color:#241b0d;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:19px;letter-spacing:.05em;padding:17px 12px;border-radius:14px;box-shadow:0 12px 26px rgba(60,45,20,.25)">Add to the wall</button>
               <div style="text-align:center;font-size:12.5px;color:#a3977c">{{ submitHint }}</div>
             </div>
           </div>
@@ -1646,35 +1720,35 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
           <div style="flex:1;min-height:0;display:flex;gap:20px">
             <div style="flex:1;min-width:0;position:relative;border-radius:12px;overflow:hidden;background-image:{{ padPaperImg }};background-color:{{ padPaperBg }};box-shadow:inset 0 0 0 1px rgba(60,45,20,.12), inset 0 2px 14px rgba(60,45,20,.08)">
               <textarea value="{{ typeText }}" onInput="{{ onTypeText }}" maxLength="240" placeholder="type your message…" style="position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;background:transparent;border:none;outline:none;resize:none;padding:{{ editorTypeTop }}px 40px 36px {{ typePaperInset }}px;font-family:{{ typeFontCss }};font-style:{{ typeFontStyle }};font-size:38px;line-height:{{ typeLineHeight }};color:{{ typeInkHex }};letter-spacing:0"></textarea>
-              <div style="position:absolute;right:18px;bottom:14px;font-family:'Jost',sans-serif;font-size:12px;color:rgba(90,75,50,.58);background:{{ typeCounterBg }};border-radius:6px;padding:3px 7px;pointer-events:none">{{ typeCount }} / 240</div>
+              <div style="position:absolute;right:18px;bottom:14px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:12px;color:rgba(90,75,50,.58);background:{{ typeCounterBg }};border-radius:6px;padding:3px 7px;pointer-events:none">{{ typeCount }} / 240</div>
             </div>
             <div style="width:300px;flex:none;display:flex;flex-direction:column;gap:14px">
               <div style="display:flex;flex-direction:column;gap:7px">
                 <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">From</span>
-                <input value="{{ padName }}" onInput="{{ onPadName }}" maxLength="40" placeholder="Your name(s)" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:13px 14px;font-family:'Jost',sans-serif;font-size:17px;color:#3a3226;outline:none">
+                <input value="{{ padName }}" onInput="{{ onPadName }}" maxLength="40" placeholder="Your name(s)" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:13px 14px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:17px;color:#3a3226;outline:none">
               </div>
               <div style="display:flex;flex-direction:column;gap:7px">
                 <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">Selfie (optional)</span>
                 <sc-if value="{{ padSelfie }}" hint-placeholder-val="">
                   <div style="display:flex;align-items:center;gap:12px">
-                    <img src="{{ padSelfie }}" alt="Attached selfie" style="width:86px;height:86px;flex:none;border-radius:12px;object-fit:cover;border:3px solid #fffdf6;box-shadow:0 4px 12px rgba(60,45,20,.25)">
+                    <img loading="lazy" src="{{ padSelfie }}" alt="Attached selfie" style="width:86px;height:86px;flex:none;border-radius:12px;object-fit:cover;border:3px solid #fffdf6;box-shadow:0 4px 12px rgba(60,45,20,.25)">
                     <div style="display:flex;flex-direction:column;gap:8px">
-                      <button onClick="{{ openPhotoEditor }}" style="border:1px solid #a07f3a;background:#efe4c9;color:#3a3226;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Frame all 3</button>
-                      <button onClick="{{ openCam }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Retake</button>
-                      <button onClick="{{ pickFile }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Upload</button>
-                      <button onClick="{{ removeSelfie }}" style="border:1px solid #ddd2ba;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Remove</button>
+                      <button onClick="{{ openPhotoEditor }}" style="border:1px solid #a07f3a;background:#efe4c9;color:#3a3226;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Frame all 3</button>
+                      <button onClick="{{ openCam }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Retake</button>
+                      <button onClick="{{ pickFile }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Upload</button>
+                      <button onClick="{{ removeSelfie }}" style="border:1px solid #ddd2ba;background:transparent;color:#a2564f;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:7px 12px;border-radius:8px;cursor:pointer">Remove</button>
                     </div>
                   </div>
                 </sc-if>
                 <sc-if value="{{ noPadSelfie }}" hint-placeholder-val="{{ true }}">
                   <div style="display:flex;gap:8px">
-                    <button onClick="{{ openCam }}" style="flex:1;border:2px dashed #d5c8a9;background:#fffdf6;color:#8a7d63;font-family:'Jost',sans-serif;font-size:14.5px;letter-spacing:.03em;padding:18px 6px;border-radius:12px;cursor:pointer" style-hover="border-color:#a07f3a;color:#a07f3a">Take a selfie</button>
-                    <button onClick="{{ pickFile }}" style="flex:1;border:2px dashed #d5c8a9;background:#fffdf6;color:#8a7d63;font-family:'Jost',sans-serif;font-size:14.5px;letter-spacing:.03em;padding:18px 6px;border-radius:12px;cursor:pointer" style-hover="border-color:#a07f3a;color:#a07f3a">Upload a photo</button>
+                    <button onClick="{{ openCam }}" style="flex:1;border:2px dashed #d5c8a9;background:#fffdf6;color:#8a7d63;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14.5px;letter-spacing:.03em;padding:18px 6px;border-radius:12px;cursor:pointer" style-hover="border-color:#a07f3a;color:#a07f3a">Take a selfie</button>
+                    <button onClick="{{ pickFile }}" style="flex:1;border:2px dashed #d5c8a9;background:#fffdf6;color:#8a7d63;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14.5px;letter-spacing:.03em;padding:18px 6px;border-radius:12px;cursor:pointer" style-hover="border-color:#a07f3a;color:#a07f3a">Upload a photo</button>
                   </div>
                 </sc-if>
               </div>
               <div style="flex:1"></div>
-              <button onClick="{{ submitPad }}" style="border:none;cursor:{{ submitCursor }};opacity:{{ submitOpacity }};background:{{ accent }};color:#241b0d;font-family:'Jost',sans-serif;font-weight:600;font-size:19px;letter-spacing:.05em;padding:17px 12px;border-radius:14px;box-shadow:0 12px 26px rgba(60,45,20,.25)">Add to the wall</button>
+              <button onClick="{{ submitPad }}" style="border:none;cursor:{{ submitCursor }};opacity:{{ submitOpacity }};background:{{ accent }};color:#241b0d;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:19px;letter-spacing:.05em;padding:17px 12px;border-radius:14px;box-shadow:0 12px 26px rgba(60,45,20,.25)">Add to the wall</button>
               <div style="text-align:center;font-size:12.5px;color:#a3977c">{{ submitHint }}</div>
             </div>
           </div>
@@ -1684,36 +1758,36 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
         <sc-if value="{{ tabPhone }}" hint-placeholder-val="">
           <div style="flex:1;min-height:0;display:flex;gap:26px">
             <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:0 8px">
-              <div style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:26px;line-height:1.4;color:#5f5340;max-width:460px">No queue for the tablet — guests scan from their seat and text their wishes straight to the wall.</div>
+              <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:23px;line-height:1.4;color:#5f5340;max-width:460px">No queue for the tablet — guests scan from their seat and text their wishes straight to the wall.</div>
               <div style="display:flex;gap:18px;flex-wrap:wrap">
                 <sc-for list="{{ qrCards }}" as="q" hint-placeholder-count="2">
                   <div style="background:#fffdf6;border:1px solid #e8dfc9;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;align-items:center;gap:10px">
-                    <a href="{{ q.href }}" target="_blank" rel="noopener" style="display:block;width:172px;height:172px;border-radius:6px;overflow:hidden;background-color:#fdfaf1"><img src="{{ q.img }}" alt="{{ q.label }}" style="display:block;width:100%;height:100%;object-fit:contain"></a>
-                    <div style="font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:{{ q.fg }}">{{ q.label }}</div>
-                    <div style="font-family:'Jost',sans-serif;font-size:13.5px;color:#8a7d63">{{ q.sub }}</div>
+                    <a href="{{ q.href }}" target="_blank" rel="noopener" style="display:block;width:172px;height:172px;border-radius:6px;overflow:hidden;background-color:#fdfaf1"><img loading="lazy" src="{{ q.img }}" alt="{{ q.label }}" style="display:block;width:100%;height:100%;object-fit:contain"></a>
+                    <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.18em;text-transform:uppercase;color:{{ q.fg }}">{{ q.label }}</div>
+                    <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13.5px;color:#8a7d63">{{ q.sub }}</div>
                   </div>
                 </sc-for>
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;max-width:440px">
-                <div style="display:flex;gap:10px;align-items:baseline"><span style="font-family:'Caveat',cursive;font-size:24px;color:#a07f3a;flex:none">1.</span><span style="font-size:15.5px;color:#5f5340">Open your phone camera and scan a code</span></div>
-                <div style="display:flex;gap:10px;align-items:baseline"><span style="font-family:'Caveat',cursive;font-size:24px;color:#a07f3a;flex:none">2.</span><span style="font-size:15.5px;color:#5f5340">Text your message — add a photo if you like</span></div>
-                <div style="display:flex;gap:10px;align-items:baseline"><span style="font-family:'Caveat',cursive;font-size:24px;color:#a07f3a;flex:none">3.</span><span style="font-size:15.5px;color:#5f5340">Watch it land on the LED wall moments later</span></div>
+                <div style="display:flex;gap:10px;align-items:baseline"><span style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:18px;color:#a07f3a;flex:none">1.</span><span style="font-size:15.5px;color:#5f5340">Open your phone camera and scan a code</span></div>
+                <div style="display:flex;gap:10px;align-items:baseline"><span style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:18px;color:#a07f3a;flex:none">2.</span><span style="font-size:15.5px;color:#5f5340">Text your message — add a photo if you like</span></div>
+                <div style="display:flex;gap:10px;align-items:baseline"><span style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:18px;color:#a07f3a;flex:none">3.</span><span style="font-size:15.5px;color:#5f5340">Watch it land on the LED wall moments later</span></div>
               </div>
             </div>
             <!-- demo phone -->
             <div style="width:372px;flex:none;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center">
               <div style="display:flex;gap:8px">
                 <sc-for list="{{ phoneSubtabs }}" as="st" hint-placeholder-count="2">
-                  <button onClick="{{ st.onPick }}" style="border:1px solid {{ st.ring }};background:{{ st.bg }};color:{{ st.fg }};font-family:'Jost',sans-serif;font-size:13.5px;letter-spacing:.08em;padding:8px 16px;border-radius:18px;cursor:pointer">{{ st.label }}</button>
+                  <button onClick="{{ st.onPick }}" style="border:1px solid {{ st.ring }};background:{{ st.bg }};color:{{ st.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13.5px;letter-spacing:.08em;padding:8px 16px;border-radius:18px;cursor:pointer">{{ st.label }}</button>
                 </sc-for>
               </div>
               <div style="width:340px;height:600px;background:#171310;border-radius:36px;padding:10px;box-shadow:0 30px 70px rgba(10,7,2,.45);display:flex;flex-direction:column">
                 <div style="flex:1;min-height:0;border-radius:28px;overflow:hidden;display:flex;flex-direction:column;background:{{ phoneChatBg }}">
                   <div style="flex:none;background:{{ phoneAccent }};color:#fff;padding:16px 16px 12px;display:flex;align-items:center;gap:11px">
-                    <div style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:18px">{{ monogramShort }}</div>
+                    <div style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:18px">{{ monogramShort }}</div>
                     <div style="display:flex;flex-direction:column">
                       <span style="font-size:15px;font-weight:600">{{ phoneTitle }}</span>
-                      <span style="font-size:12px;opacity:.8">online · wedding notes</span>
+                      <span style="font-size:12px;opacity:.8">online · event messages</span>
                     </div>
                   </div>
                   <div class="wed-scroll" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:14px 12px">
@@ -1727,7 +1801,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                     </sc-for>
                   </div>
                   <div style="flex:none;display:flex;gap:8px;padding:10px;background:rgba(255,255,255,.75)">
-                    <input value="{{ phoneInput }}" onInput="{{ onPhoneInput }}" onKeyDown="{{ phoneKey }}" placeholder="Message…" style="flex:1;min-width:0;border:1px solid rgba(60,45,20,.15);background:#fff;border-radius:20px;padding:11px 15px;font-family:'Jost',sans-serif;font-size:14.5px;color:#2c261b;outline:none">
+                    <input value="{{ phoneInput }}" onInput="{{ onPhoneInput }}" onKeyDown="{{ phoneKey }}" placeholder="Message…" style="flex:1;min-width:0;border:1px solid rgba(60,45,20,.15);background:#fff;border-radius:20px;padding:11px 15px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14.5px;color:#2c261b;outline:none">
                     <button onClick="{{ phoneSend }}" title="Send" style="width:42px;height:42px;border-radius:50%;border:none;background:{{ phoneAccent }};color:#fff;font-size:17px;cursor:pointer;flex:none">➤</button>
                   </div>
                 </div>
@@ -1756,16 +1830,16 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <button onClick="{{ closePhotoPrompt }}" title="Return to note" aria-label="Return to note" style="width:40px;height:40px;flex:none;border:1px solid #514861;background:#211a2d;color:#a9a3ae;font-size:20px;border-radius:8px;cursor:pointer">x</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-            <button onClick="{{ openCam }}" style="min-height:92px;border:1px solid #ff5c20;background:linear-gradient(145deg,#2a1722,#211329);color:#f5f3f7;font-family:'Jost',sans-serif;text-align:left;padding:15px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:5px">
+            <button onClick="{{ openCam }}" style="min-height:92px;border:1px solid #ff5c20;background:linear-gradient(145deg,#2a1722,#211329);color:#f5f3f7;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;text-align:left;padding:15px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:5px">
               <strong style="font-size:16px;font-weight:500">Take a selfie</strong>
               <span style="font-size:12.5px;line-height:1.35;color:#a9a3ae">Open the front camera</span>
             </button>
-            <button onClick="{{ pickFile }}" style="min-height:92px;border:1px solid #514861;background:#211a2d;color:#f5f3f7;font-family:'Jost',sans-serif;text-align:left;padding:15px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:5px">
+            <button onClick="{{ pickFile }}" style="min-height:92px;border:1px solid #514861;background:#211a2d;color:#f5f3f7;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;text-align:left;padding:15px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:5px">
               <strong style="font-size:16px;font-weight:500">Choose a photo</strong>
               <span style="font-size:12.5px;line-height:1.35;color:#a9a3ae">Pick one from this device</span>
             </button>
           </div>
-          <button onClick="{{ sendWithoutPhoto }}" style="border:1px solid #514861;background:transparent;color:#d1cece;font-family:'Jost',sans-serif;font-size:14.5px;padding:13px;border-radius:8px;cursor:pointer">Send without a photo</button>
+          <button onClick="{{ sendWithoutPhoto }}" style="border:1px solid #514861;background:transparent;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14.5px;padding:13px;border-radius:8px;cursor:pointer">Send without a photo</button>
           <span style="text-align:center;font-size:12px;line-height:1.4;color:#8f8998">The photo is optional. Your name and message are required.</span>
         </div>
       </div>
@@ -1796,7 +1870,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                 <div class="n8n-photo-crop-stage">
                   <div style="width:{{ crop.outerW }}px;padding:{{ crop.framePadding }};box-sizing:border-box;background:{{ crop.frameBg }};border:{{ crop.frameBorder }};border-radius:{{ crop.outerRadius }};box-shadow:{{ crop.frameShadow }};transform:rotate({{ crop.rotation }}deg)">
                     <div onPointerDown="{{ crop.onDown }}" onPointerMove="{{ crop.onMove }}" onPointerUp="{{ crop.onUp }}" onPointerCancel="{{ crop.onUp }}" title="Drag photo to position" style="position:relative;width:100%;aspect-ratio:{{ crop.aspect }};overflow:hidden;border-radius:{{ crop.innerRadius }};touch-action:none;cursor:{{ crop.cursor }};box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)">
-                      <img src="{{ padSelfie }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ crop.photoPosition }};transform:scale({{ crop.zoom }});transform-origin:{{ crop.photoPosition }};pointer-events:none;user-select:none">
+                      <img loading="lazy" src="{{ padSelfie }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:{{ crop.photoPosition }};transform:scale({{ crop.zoom }});transform-origin:{{ crop.photoPosition }};pointer-events:none;user-select:none">
                       <div style="position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.72);border-radius:50%;box-shadow:0 0 0 1px rgba(5,2,10,.35);pointer-events:none"></div>
                     </div>
                   </div>
@@ -1804,18 +1878,27 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                 <div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px">
                   <span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8f8998">Zoom</span>
                   <input class="wed-range" type="range" min="1" max="3" step="0.05" value="{{ crop.zoom }}" onInput="{{ crop.onZoom }}" aria-label="{{ crop.zoomLabel }}" style="width:100%">
-                  <button onClick="{{ crop.onReset }}" title="{{ crop.resetLabel }}" aria-label="{{ crop.resetLabel }}" style="width:34px;height:34px;border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Jost',sans-serif;font-size:16px;border-radius:8px;cursor:pointer">↺</button>
+                  <button onClick="{{ crop.onReset }}" title="{{ crop.resetLabel }}" aria-label="{{ crop.resetLabel }}" style="width:34px;height:34px;border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;border-radius:8px;cursor:pointer">↺</button>
                 </div>
               </div>
             </sc-for>
           </div>
         </div>
         <div style="flex:none;display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:14px 20px 18px;border-top:1px solid #393247;background:#0b0713">
-          <button onClick="{{ openCam }}" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Jost',sans-serif;font-size:14px;padding:11px 14px;border-radius:8px;cursor:pointer">Take another</button>
-          <button onClick="{{ pickFile }}" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Jost',sans-serif;font-size:14px;padding:11px 14px;border-radius:8px;cursor:pointer">Choose another</button>
+          <button onClick="{{ openCam }}" class="n8n-photo-action" title="Take another" aria-label="Take another" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;padding:11px 14px;border-radius:8px;cursor:pointer">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h4l1.5-2.5h5L14 6h4v10H2z"/><circle cx="10" cy="10.5" r="3"/></svg>
+            <span>Take another</span>
+          </button>
+          <button onClick="{{ pickFile }}" class="n8n-photo-action" title="Choose another" aria-label="Choose another" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;padding:11px 14px;border-radius:8px;cursor:pointer">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="2"/><circle cx="12.5" cy="7.5" r="1.5"/><path d="m3 14 4-5 5 5 2-2 3 3"/></svg>
+            <span>Choose another</span>
+          </button>
           <div style="flex:1"></div>
-          <button onClick="{{ closePhotoEditor }}" style="border:1px solid #514861;background:transparent;color:#d1cece;font-family:'Jost',sans-serif;font-size:14px;padding:11px 16px;border-radius:8px;cursor:pointer">Back</button>
-          <button onClick="{{ confirmPhotoFraming }}" style="border:1px solid #ff5c20;background:linear-gradient(30deg,#fd8925,#ff0c00);color:#fff;font-family:'Jost',sans-serif;font-size:15px;font-weight:600;padding:12px 19px;border-radius:8px;cursor:pointer;box-shadow:0 12px 28px rgba(255,45,0,.18)">{{ photoEditorActionLabel }}</button>
+          <button onClick="{{ closePhotoEditor }}" class="n8n-photo-action" title="Back" aria-label="Back" style="border:1px solid #514861;background:transparent;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;padding:11px 16px;border-radius:8px;cursor:pointer">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg>
+            <span>Back</span>
+          </button>
+          <button onClick="{{ confirmPhotoFraming }}" style="border:1px solid #ff5c20;background:linear-gradient(30deg,#fd8925,#ff0c00);color:#fff;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:15px;font-weight:600;padding:12px 19px;border-radius:8px;cursor:pointer;box-shadow:0 12px 28px rgba(255,45,0,.18)">{{ photoEditorActionLabel }}</button>
         </div>
       </div>
     </div>
@@ -1826,33 +1909,33 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
     <div class="n8n-selfie-camera" data-screen-label="Selfie camera" style="position:fixed;inset:0;z-index:130;background:rgba(6,3,12,.86);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;box-sizing:border-box;animation:fadeIn .2s ease both">
       <div style="width:min(560px,94vw);background:#1d1810;border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 80px rgba(0,0,0,.6)">
         <div style="display:flex;align-items:center;justify-content:space-between">
-          <div style="font-family:'Jost',sans-serif;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:#cbb98e">Say cheese</div>
+          <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:#cbb98e">Say cheese</div>
           <button onClick="{{ closeCam }}" style="width:38px;height:38px;border-radius:50%;border:1px solid rgba(203,185,142,.4);background:transparent;color:#cbb98e;font-size:18px;cursor:pointer">✕</button>
         </div>
         <div class="n8n-selfie-preview" style="position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;background:#0d0a05">
           <sc-if value="{{ camShot }}" hint-placeholder-val="">
-            <img src="{{ camShot }}" alt="Captured selfie" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+            <img loading="lazy" src="{{ camShot }}" alt="Captured selfie" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
           </sc-if>
           <sc-if value="{{ camLive }}" hint-placeholder-val="{{ true }}">
             <video ref="{{ setVideo }}" autoPlay="{{ true }}" playsInline="{{ true }}" muted="{{ true }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video>
           </sc-if>
           <sc-if value="{{ camStarting }}" hint-placeholder-val="">
-            <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,10,5,.58);font-family:'Jost',sans-serif;font-size:15px;letter-spacing:.08em;color:#cbb98e">Starting camera...</div>
+            <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,10,5,.58);font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:15px;letter-spacing:.08em;color:#cbb98e">Starting camera...</div>
           </sc-if>
           <sc-if value="{{ camError }}" hint-placeholder-val="">
-            <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;font-family:'Jost',sans-serif;font-size:16px;line-height:1.5;color:#cbb98e">{{ camError }}</div>
+            <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;line-height:1.5;color:#cbb98e">{{ camError }}</div>
           </sc-if>
         </div>
         <div style="display:flex;gap:12px;justify-content:center">
           <sc-if value="{{ camCanCapture }}" hint-placeholder-val="{{ true }}">
-            <button onClick="{{ capturePhoto }}" style="border:none;background:{{ accent }};color:#241b0d;font-family:'Jost',sans-serif;font-weight:600;font-size:17px;letter-spacing:.05em;padding:14px 34px;border-radius:12px;cursor:pointer">Take photo</button>
+            <button onClick="{{ capturePhoto }}" style="border:none;background:{{ accent }};color:#241b0d;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:17px;letter-spacing:.05em;padding:14px 34px;border-radius:12px;cursor:pointer">Take photo</button>
           </sc-if>
           <sc-if value="{{ camError }}" hint-placeholder-val="">
-            <button onClick="{{ pickFile }}" style="border:none;background:{{ accent }};color:#241b0d;font-family:'Jost',sans-serif;font-weight:600;font-size:17px;letter-spacing:.05em;padding:14px 34px;border-radius:12px;cursor:pointer">Upload a photo instead</button>
+            <button onClick="{{ pickFile }}" style="border:none;background:{{ accent }};color:#241b0d;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:17px;letter-spacing:.05em;padding:14px 34px;border-radius:12px;cursor:pointer">Upload a photo instead</button>
           </sc-if>
           <sc-if value="{{ camShot }}" hint-placeholder-val="">
-            <button onClick="{{ retakePhoto }}" style="border:1px solid rgba(203,185,142,.4);background:transparent;color:#cbb98e;font-family:'Jost',sans-serif;font-size:16px;padding:14px 24px;border-radius:12px;cursor:pointer">Retake</button>
-            <button onClick="{{ useShot }}" style="border:none;background:{{ accent }};color:#241b0d;font-family:'Jost',sans-serif;font-weight:600;font-size:17px;letter-spacing:.05em;padding:14px 34px;border-radius:12px;cursor:pointer">Use this photo</button>
+            <button onClick="{{ retakePhoto }}" style="border:1px solid rgba(203,185,142,.4);background:transparent;color:#cbb98e;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;padding:14px 24px;border-radius:12px;cursor:pointer">Retake</button>
+            <button onClick="{{ useShot }}" style="border:none;background:{{ accent }};color:#241b0d;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:17px;letter-spacing:.05em;padding:14px 34px;border-radius:12px;cursor:pointer">Use this photo</button>
           </sc-if>
         </div>
       </div>
@@ -1863,7 +1946,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
   <sc-if value="{{ settingsOpen }}" hint-placeholder-val="">
     <div data-screen-label="Wall settings" style="position:fixed;inset:0;z-index:80;display:flex;justify-content:flex-end">
       <div onClick="{{ toggleSettings }}" style="position:absolute;inset:0;background:rgba(6,3,12,.72);backdrop-filter:blur(4px);animation:fadeIn .2s ease both"></div>
-      <div class="wed-scroll n8n-settings" style="position:relative;width:min(500px,calc(100vw - 16px));height:100%;background:#0e0918;box-shadow:-28px 0 80px rgba(5,2,10,.68);overflow-y:auto;padding:24px 24px 60px;animation:slideInRight .28s ease both;color:#d1cece;font-family:'Jost',sans-serif;box-sizing:border-box">
+      <div class="wed-scroll n8n-settings" style="position:relative;width:min(500px,calc(100vw - 16px));height:100%;background:#0e0918;box-shadow:-28px 0 80px rgba(5,2,10,.68);overflow-y:auto;padding:24px 24px 60px;animation:slideInRight .28s ease both;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;box-sizing:border-box">
         <div class="n8n-settings__header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
           <div class="n8n-settings__title" style="font-size:17px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:#f5f3f7">Wall settings</div>
           <button onClick="{{ toggleSettings }}" style="width:40px;height:40px;border-radius:50%;border:1px solid #ddd2ba;background:transparent;color:#8a7d63;font-size:19px;cursor:pointer">✕</button>
@@ -1876,20 +1959,20 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <span style="font-size:12.5px;color:#8a7d63">{{ projectStatus }}</span>
             <span style="font-size:12px;color:#a3977c;word-break:break-word">{{ projectFolder }}</span>
           </div>
-          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Open or create project folder</span><input value="{{ projectNameInput }}" onInput="{{ onProjectNameInput }}" placeholder="Bride & Groom - Reception" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Open or create project folder</span><input value="{{ projectNameInput }}" onInput="{{ onProjectNameInput }}" placeholder="Bride & Groom - Reception" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button onClick="{{ createProject }}" style="flex:1;min-width:150px;border:1px solid #a07f3a;background:#a07f3a;color:#fffdf6;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer">Open / create folder</button>
-            <button onClick="{{ undoProject }}" style="flex:1;min-width:120px;opacity:{{ undoProjectOpacity }};border:1px solid #ddd2ba;background:#fffdf6;color:#5f5340;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:{{ canUndoProjectCursor }}">Undo last change</button>
+            <button onClick="{{ createProject }}" style="flex:1;min-width:150px;border:1px solid #a07f3a;background:#a07f3a;color:#fffdf6;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer">Open / create folder</button>
+            <button onClick="{{ undoProject }}" style="flex:1;min-width:120px;opacity:{{ undoProjectOpacity }};border:1px solid #ddd2ba;background:#fffdf6;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:{{ canUndoProjectCursor }}">Undo last change</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button onClick="{{ clearProject }}" style="flex:1;border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer">Clear this project</button>
-            <button onClick="{{ deleteProject }}" style="flex:1;border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer">Delete project folder</button>
+            <button onClick="{{ clearProject }}" style="flex:1;border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer">Clear this project</button>
+            <button onClick="{{ deleteProject }}" style="flex:1;border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer">Delete project folder</button>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px">
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Existing folders</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ projectPills }}" as="p" hint-placeholder-count="2">
-                <button onClick="{{ p.onPick }}" title="{{ p.sub }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:13.5px;letter-spacing:.04em;padding:9px 13px;border-radius:18px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" title="{{ p.sub }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13.5px;letter-spacing:.04em;padding:9px 13px;border-radius:18px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis">{{ p.label }}</button>
               </sc-for>
             </div>
           </div>
@@ -1897,9 +1980,9 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
 
         <div class="n8n-settings-section" style="font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:#a07f3a;border-bottom:1px solid #e8dfc9;padding-bottom:8px;margin:18px 0 14px">01 · Couple &amp; event</div>
         <div style="display:flex;flex-direction:column;gap:12px">
-          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Couple's names</span><input value="{{ cfgNames }}" onInput="{{ onNames }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
-          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Date line</span><input value="{{ cfgDate }}" onInput="{{ onDate }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
-          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Welcome line</span><input value="{{ cfgWelcome }}" onInput="{{ onWelcome }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Couple's names</span><input value="{{ cfgNames }}" onInput="{{ onNames }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Date line</span><input value="{{ cfgDate }}" onInput="{{ onDate }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Welcome line</span><input value="{{ cfgWelcome }}" onInput="{{ onWelcome }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
         </div>
 
         <div class="n8n-settings-section" style="font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:#a07f3a;border-bottom:1px solid #e8dfc9;padding-bottom:8px;margin:24px 0 14px">02 · Look &amp; theme</div>
@@ -1935,7 +2018,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Heading style</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ headingPills }}" as="p" hint-placeholder-count="2">
-                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
           </div>
@@ -1943,7 +2026,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Notebook paper</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ paperPills }}" as="p" hint-placeholder-count="3">
-                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
           </div>
@@ -1951,7 +2034,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Note cards on the big screen</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ cardBgPills }}" as="p" hint-placeholder-count="3">
-                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
             <span style="font-size:12.5px;color:#8a7d63">{{ cardBgNote }}</span>
@@ -1959,8 +2042,8 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               <div style="display:flex;align-items:center;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:10px 12px">
                 <div style="width:112px;height:62px;flex:none;border-radius:6px;border:1px solid #ddd2ba;background-color:#10131c;background-image:{{ cardBgThumb }};background-size:cover;background-position:center"></div>
                 <div style="flex:1;min-width:0;display:flex;gap:8px;flex-wrap:wrap">
-                  <button onClick="{{ pickCardBg }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Change picture</button>
-                  <button onClick="{{ removeCardBg }}" style="border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Remove picture</button>
+                  <button onClick="{{ pickCardBg }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Change picture</button>
+                  <button onClick="{{ removeCardBg }}" style="border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Remove picture</button>
                 </div>
               </div>
             </sc-if>
@@ -1972,20 +2055,20 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Big screen background</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ stageBgPills }}" as="p" hint-placeholder-count="2">
-                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
             <sc-if value="{{ hasStageBgImage }}" hint-placeholder-val="">
               <div style="display:flex;align-items:center;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:10px 12px">
                 <div style="width:112px;height:62px;flex:none;border-radius:6px;border:1px solid #ddd2ba;background-color:#10131c;background-image:{{ stageBgThumb }};background-size:cover;background-position:center"></div>
                 <div style="flex:1;min-width:0;display:flex;gap:8px;flex-wrap:wrap">
-                  <button onClick="{{ pickStageBg }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Change picture</button>
-                  <button onClick="{{ removeStageBg }}" style="border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Remove picture</button>
+                  <button onClick="{{ pickStageBg }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Change picture</button>
+                  <button onClick="{{ removeStageBg }}" style="border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Remove picture</button>
                 </div>
               </div>
             </sc-if>
             <sc-if value="{{ stageBgIsImage }}" hint-placeholder-val="">
-              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Darken the picture - {{ cfgStageBgDim }}%</span><input class="wed-range" type="range" min="0" max="80" step="5" value="{{ cfgStageBgDim }}" onInput="{{ onStageBgDim }}" style="width:100%"></label>
+              <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Darken the picture - {{ cfgStageBgDim }}%</span><input class="wed-range" type="range" min="0" max="100" step="5" value="{{ cfgStageBgDim }}" onInput="{{ onStageBgDim }}" style="width:100%"></label>
             </sc-if>
           </div>
           <div class="n8n-choice-group">
@@ -2034,7 +2117,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:12px 14px">
             <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;color:#3a3226">Audience display</span><span style="font-size:12.5px;color:#8a7d63">Present a clean wall on the LED/projector screen</span></div>
-            <button onClick="{{ openLedDisplay }}" style="border:1px solid #a07f3a;background:#a07f3a;color:#fffdf6;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.08em;padding:10px 14px;border-radius:10px;cursor:pointer;flex:none">Present</button>
+            <button onClick="{{ openLedDisplay }}" style="border:1px solid #a07f3a;background:#a07f3a;color:#fffdf6;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.08em;padding:10px 14px;border-radius:10px;cursor:pointer;flex:none">Present</button>
           </div>
           <div style="font-size:12.5px;line-height:1.45;color:#8a7d63;background:#fffdf6;border:1px solid #e8dfc9;border-radius:10px;padding:10px 12px;word-break:break-word">Audience display link: <a href="{{ ledDirectLink }}" target="_blank" style="color:#a07f3a;text-decoration:none">{{ ledDirectLink }}</a></div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:12px 14px">
@@ -2049,7 +2132,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">How guests can send notes</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ channelPills }}" as="p" hint-placeholder-count="4">
-                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
           </div>
@@ -2064,12 +2147,12 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             </div>
           </div>
           <sc-if value="{{ showWaField }}" hint-placeholder-val="">
-            <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">WhatsApp number</span><input value="{{ cfgWaNumber }}" onInput="{{ onWaNumber }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
+            <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">WhatsApp number</span><input value="{{ cfgWaNumber }}" onInput="{{ onWaNumber }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
             <div style="font-size:12.5px;line-height:1.45;color:#8a7d63;background:#fffdf6;border:1px solid #e8dfc9;border-radius:10px;padding:10px 12px;word-break:break-word">Use full international format, for example +256701234567. QR opens: <a href="{{ waDirectLink }}" target="_blank" style="color:#a07f3a;text-decoration:none">{{ waDirectLink }}</a></div>
           </sc-if>
           <sc-if value="{{ showTgField }}" hint-placeholder-val="">
-            <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Telegram bot / username</span><input value="{{ cfgTgHandle }}" onInput="{{ onTgHandle }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
-            <div style="font-size:12.5px;line-height:1.45;color:#8a7d63;background:#fffdf6;border:1px solid #e8dfc9;border-radius:10px;padding:10px 12px;word-break:break-word">Enter a public username or bot handle without spaces, for example @WeddingNotesBot. QR opens: <a href="{{ tgDirectLink }}" target="_blank" style="color:#a07f3a;text-decoration:none">{{ tgDirectLink }}</a></div>
+            <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Telegram bot / username</span><input value="{{ cfgTgHandle }}" onInput="{{ onTgHandle }}" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
+            <div style="font-size:12.5px;line-height:1.45;color:#8a7d63;background:#fffdf6;border:1px solid #e8dfc9;border-radius:10px;padding:10px 12px;word-break:break-word">Enter a public username or bot handle without spaces, for example @EventNotesBot. QR opens: <a href="{{ tgDirectLink }}" target="_blank" style="color:#a07f3a;text-decoration:none">{{ tgDirectLink }}</a></div>
           </sc-if>
           <div style="font-size:12.5px;line-height:1.5;color:#8a7d63;font-style:italic">Important: the Guest app QR sends straight into this wall with approval. WhatsApp and Telegram QR codes open chats to your configured number or username; they do not automatically enter the wall unless a relay bot is added.</div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fffdf6;border:1px solid #e8dfc9;border-radius:12px;padding:12px 14px">
@@ -2083,12 +2166,12 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ qrRhythmPills }}" as="p" hint-placeholder-count="2">
-                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ qrItemPills }}" as="p" hint-placeholder-count="3">
-                <button onClick="{{ p.onPick }}" style="opacity:{{ p.opacity }};border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="opacity:{{ p.opacity }};border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
           </div>
@@ -2096,10 +2179,10 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <div style="display:flex;align-items:center;gap:12px">
               <div style="position:relative;width:72px;height:72px;flex:none;border-radius:12px;overflow:hidden;background:linear-gradient(145deg,#fffdf6,#efe4c9);box-shadow:inset 0 0 0 1px rgba(160,127,58,.22)">
                 <sc-if value="{{ showLowerThirdPhoto }}" hint-placeholder-val="">
-                  <img src="{{ lowerThirdPhoto }}" alt="Couple portrait" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+                  <img loading="lazy" src="{{ lowerThirdPhoto }}" alt="Couple portrait" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
                 </sc-if>
                 <sc-if value="{{ showScanLogo }}" hint-placeholder-val="{{ true }}">
-                  <img src="{{ scanLogo }}" alt="Event logo" style="position:absolute;inset:0;width:100%;height:100%;padding:7px;box-sizing:border-box;object-fit:contain">
+                  <img loading="lazy" src="{{ scanLogo }}" alt="Event logo" style="position:absolute;inset:0;width:100%;height:100%;padding:7px;box-sizing:border-box;object-fit:contain">
                 </sc-if>
               </div>
               <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
@@ -2109,11 +2192,11 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ lowerThirdImagePills }}" as="p" hint-placeholder-count="2">
-                <button onClick="{{ p.onPick }}" style="opacity:{{ p.opacity }};border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="opacity:{{ p.opacity }};border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
-              <button onClick="{{ pickLowerThirdPhoto }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">{{ lowerThirdUploadLabel }}</button>
+              <button onClick="{{ pickLowerThirdPhoto }}" style="border:1px solid #ddd2ba;background:transparent;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">{{ lowerThirdUploadLabel }}</button>
               <sc-if value="{{ hasLowerThirdPhoto }}" hint-placeholder-val="">
-                <button onClick="{{ removeLowerThirdPhoto }}" style="border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Remove photo</button>
+                <button onClick="{{ removeLowerThirdPhoto }}" style="border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.05em;padding:8px 13px;border-radius:18px;cursor:pointer">Remove photo</button>
               </sc-if>
             </div>
           </div>
@@ -2135,7 +2218,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ qrRhythmPills }}" as="p" hint-placeholder-count="2">
-                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
             <div style="font-size:12.5px;line-height:1.4;color:#8a7d63">{{ qrRhythmHint }}</div>
@@ -2144,17 +2227,17 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Scan board contents</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ qrItemPills }}" as="p" hint-placeholder-count="3">
-                <button onClick="{{ p.onPick }}" style="opacity:{{ p.opacity }};border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
+                <button onClick="{{ p.onPick }}" style="opacity:{{ p.opacity }};border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer">{{ p.label }}</button>
               </sc-for>
             </div>
           </div>
-          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Guest app QR source code</span><input value="{{ cfgQrSourceCode }}" onInput="{{ onQrSourceCode }}" placeholder="main-qr or table-01" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Guest app QR source code</span><input value="{{ cfgQrSourceCode }}" onInput="{{ onQrSourceCode }}" placeholder="main-qr or table-01" style="border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:12px 13px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;color:#3a3226;outline:none"></label>
           <div style="font-size:12.5px;line-height:1.45;color:#8a7d63;background:#fffdf6;border:1px solid #e8dfc9;border-radius:10px;padding:10px 12px;word-break:break-word">Current guest link: <a href="{{ guestDirectLink }}" target="_blank" style="color:#a07f3a;text-decoration:none">{{ guestDirectLink }}</a></div>
           <div style="display:flex;flex-direction:column;gap:8px">
             <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a7d63">Ink palette (pen &amp; tablet)</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <sc-for list="{{ palettePills }}" as="p" hint-placeholder-count="3">
-                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer;display:flex;align-items:center;gap:8px"><span>{{ p.label }}</span><span style="display:flex;gap:4px"><sc-for list="{{ p.dots }}" as="dt" hint-placeholder-count="3"><span style="display:block;width:11px;height:11px;border-radius:50%;background:{{ dt.hex }}"></span></sc-for></span></button>
+                <button onClick="{{ p.onPick }}" style="border:1px solid {{ p.ring }};background:{{ p.bg }};color:{{ p.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.05em;padding:9px 16px;border-radius:20px;cursor:pointer;display:flex;align-items:center;gap:8px"><span>{{ p.label }}</span><span style="display:flex;gap:4px"><sc-for list="{{ p.dots }}" as="dt" hint-placeholder-count="3"><span style="display:block;width:11px;height:11px;border-radius:50%;background:{{ dt.hex }}"></span></sc-for></span></button>
               </sc-for>
             </div>
           </div>
@@ -2173,19 +2256,19 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
             <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;color:#f5f3f7">Moderation room</span><span style="font-size:12.5px;color:#8f8998">{{ msgSummary }}</span></div>
             <sc-if value="{{ hasPending }}" hint-placeholder-val="">
-              <button onClick="{{ approveAllMessages }}" style="border:1px solid #4f8a61;background:#315c3e;color:#fff;font-family:'Jost',sans-serif;font-size:13px;font-weight:500;padding:9px 11px;border-radius:8px;cursor:{{ messageActionCursor }};opacity:{{ messageActionOpacity }};white-space:nowrap">{{ approveAllLabel }}</button>
+              <button onClick="{{ approveAllMessages }}" style="border:1px solid #4f8a61;background:#315c3e;color:#fff;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;font-weight:500;padding:9px 11px;border-radius:8px;cursor:{{ messageActionCursor }};opacity:{{ messageActionOpacity }};white-space:nowrap">{{ approveAllLabel }}</button>
             </sc-if>
           </div>
-          <input type="search" value="{{ messageSearch }}" onInput="{{ onMessageSearch }}" placeholder="Search name, words, source, or MSG-ID" style="width:100%;box-sizing:border-box;border:1px solid #393247;background:#171020;color:#f5f3f7;border-radius:8px;padding:11px 12px;font-family:'Jost',sans-serif;font-size:14px;outline:none">
+          <input type="search" value="{{ messageSearch }}" onInput="{{ onMessageSearch }}" placeholder="Search name, words, source, or MSG-ID" style="width:100%;box-sizing:border-box;border:1px solid #393247;background:#171020;color:#f5f3f7;border-radius:8px;padding:11px 12px;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;outline:none">
           <div style="display:flex;gap:7px;flex-wrap:wrap">
             <sc-for list="{{ messageFilterPills }}" as="mf" hint-placeholder-count="3">
-              <button onClick="{{ mf.onPick }}" style="border:1px solid {{ mf.ring }};background:{{ mf.bg }};color:{{ mf.fg }};font-family:'Jost',sans-serif;font-size:12.5px;padding:8px 10px;border-radius:8px;cursor:pointer">{{ mf.label }}</button>
+              <button onClick="{{ mf.onPick }}" style="border:1px solid {{ mf.ring }};background:{{ mf.bg }};color:{{ mf.fg }};font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:12.5px;padding:8px 10px;border-radius:8px;cursor:pointer">{{ mf.label }}</button>
             </sc-for>
           </div>
           <sc-if value="{{ exactMessageFound }}" hint-placeholder-val="">
             <div style="display:flex;align-items:center;gap:9px;background:#241018;border:1px solid #74343e;border-radius:8px;padding:10px">
               <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#ff9b94">Exact ID match</span><code style="font-size:13px;color:#f5f3f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ exactMessageCode }}</code></div>
-              <button onClick="{{ deleteExactMessage }}" style="border:1px solid #a64c57;background:#35131d;color:#ff9b94;font-family:'Jost',sans-serif;font-size:12.5px;padding:8px 10px;border-radius:8px;cursor:pointer">Delete ID</button>
+              <button onClick="{{ deleteExactMessage }}" style="border:1px solid #a64c57;background:#35131d;color:#ff9b94;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:12.5px;padding:8px 10px;border-radius:8px;cursor:pointer">Delete ID</button>
             </div>
           </sc-if>
           <div style="font-size:12px;color:#8f8998">{{ messageListSummary }}</div>
@@ -2215,10 +2298,10 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             <div style="border:1px dashed #393247;border-radius:8px;padding:20px 14px;text-align:center;color:#8f8998;font-size:13px;line-height:1.5">{{ emptyMessageText }}</div>
           </sc-if>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button onClick="{{ addSamples }}" style="flex:1;border:1px solid #ddd2ba;background:#fffdf6;color:#5f5340;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer" style-hover="background:#efe8d6">Add sample notes</button>
-            <button onClick="{{ clearMessages }}" style="flex:1;border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer" style-hover="background:#f6e7e5">Clear all notes</button>
+            <button onClick="{{ addSamples }}" style="flex:1;border:1px solid #ddd2ba;background:#fffdf6;color:#5f5340;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer" style-hover="background:#efe8d6">Add sample notes</button>
+            <button onClick="{{ clearMessages }}" style="flex:1;border:1px solid #e3b9b6;background:transparent;color:#a2564f;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;letter-spacing:.06em;padding:12px;border-radius:10px;cursor:pointer" style-hover="background:#f6e7e5">Clear all notes</button>
           </div>
-          <button onClick="{{ resetCfg }}" style="border:1px solid #ddd2ba;background:transparent;color:#8a7d63;font-family:'Jost',sans-serif;font-size:13px;letter-spacing:.08em;padding:11px;border-radius:10px;cursor:pointer">Reset settings to defaults</button>
+          <button onClick="{{ resetCfg }}" style="border:1px solid #ddd2ba;background:transparent;color:#8a7d63;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;letter-spacing:.08em;padding:11px;border-radius:10px;cursor:pointer">Reset settings to defaults</button>
           <div style="font-size:13px;line-height:1.5;color:#8f8998;background:#1b1529;border-radius:8px;padding:11px 13px">Open any thumbnail to read the full note. Every message keeps a searchable MSG code and its original source code.</div>
         </div>
       </div>
@@ -2239,9 +2322,9 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               <sc-if value="{{ reviewText }}" hint-placeholder-val=""><div style="position:absolute;left:{{ reviewTextLeft }};right:{{ reviewTextRight }};top:{{ reviewTextTop }};bottom:8%;font-family:{{ reviewFont }};font-style:{{ reviewFontStyle }};font-size:{{ reviewTextSize }};line-height:{{ reviewTextLineHeight }};color:{{ reviewInkHex }};white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:0;overflow:auto">{{ reviewText }}</div></sc-if>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-              <button onClick="{{ reviewPrev }}" style="border:1px solid #393247;background:#171020;color:#d1cece;font-family:'Jost',sans-serif;font-size:13px;padding:9px 12px;border-radius:8px;cursor:{{ reviewPrevCursor }};opacity:{{ reviewPrevOpacity }}">Previous</button>
+              <button onClick="{{ reviewPrev }}" style="border:1px solid #393247;background:#171020;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:9px 12px;border-radius:8px;cursor:{{ reviewPrevCursor }};opacity:{{ reviewPrevOpacity }}">Previous</button>
               <span style="font-size:12px;color:#8f8998">Read through the current message list</span>
-              <button onClick="{{ reviewNext }}" style="border:1px solid #393247;background:#171020;color:#d1cece;font-family:'Jost',sans-serif;font-size:13px;padding:9px 12px;border-radius:8px;cursor:{{ reviewNextCursor }};opacity:{{ reviewNextOpacity }}">Next</button>
+              <button onClick="{{ reviewNext }}" style="border:1px solid #393247;background:#171020;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13px;padding:9px 12px;border-radius:8px;cursor:{{ reviewNextCursor }};opacity:{{ reviewNextOpacity }}">Next</button>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:14px">
@@ -2253,12 +2336,12 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               <span style="color:#8f8998">Full ID</span><code style="color:#ff7b45;word-break:break-all">{{ reviewFullId }}</code>
             </div>
             <sc-if value="{{ reviewHasSelfie }}" hint-placeholder-val="">
-              <div style="display:flex;flex-direction:column;gap:7px"><span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8f8998">Attached photo</span><img src="{{ reviewSelfie }}" alt="Attached selfie" style="width:100%;height:170px;border:1px solid #393247;border-radius:8px;object-fit:cover"></div>
+              <div style="display:flex;flex-direction:column;gap:7px"><span style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8f8998">Attached photo</span><img loading="lazy" src="{{ reviewSelfie }}" alt="Attached selfie" style="width:100%;height:170px;border:1px solid #393247;border-radius:8px;object-fit:cover"></div>
             </sc-if>
-            <button onClick="{{ copyReviewId }}" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Jost',sans-serif;font-size:13.5px;padding:11px 12px;border-radius:8px;cursor:pointer">Copy message ID</button>
+            <button onClick="{{ copyReviewId }}" style="border:1px solid #514861;background:#211a2d;color:#d1cece;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:13.5px;padding:11px 12px;border-radius:8px;cursor:pointer">Copy message ID</button>
             <div style="flex:1"></div>
-            <sc-if value="{{ reviewPending }}" hint-placeholder-val=""><button onClick="{{ approveReviewedMessage }}" style="border:1px solid #4f8a61;background:#315c3e;color:#fff;font-family:'Jost',sans-serif;font-size:15px;font-weight:500;padding:13px 12px;border-radius:8px;cursor:{{ messageActionCursor }};opacity:{{ messageActionOpacity }}">{{ reviewApproveLabel }}</button></sc-if>
-            <button onClick="{{ deleteReviewedMessage }}" style="border:1px solid #74343e;background:#241018;color:#ff9b94;font-family:'Jost',sans-serif;font-size:14px;padding:12px;border-radius:8px;cursor:{{ messageActionCursor }};opacity:{{ messageActionOpacity }}">Delete message</button>
+            <sc-if value="{{ reviewPending }}" hint-placeholder-val=""><button onClick="{{ approveReviewedMessage }}" style="border:1px solid #4f8a61;background:#315c3e;color:#fff;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:15px;font-weight:500;padding:13px 12px;border-radius:8px;cursor:{{ messageActionCursor }};opacity:{{ messageActionOpacity }}">{{ reviewApproveLabel }}</button></sc-if>
+            <button onClick="{{ deleteReviewedMessage }}" style="border:1px solid #74343e;background:#241018;color:#ff9b94;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;padding:12px;border-radius:8px;cursor:{{ messageActionCursor }};opacity:{{ messageActionOpacity }}">Delete message</button>
           </div>
         </div>
       </div>
@@ -2273,7 +2356,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
 
   <!-- toast -->
   <sc-if value="{{ toastShow }}" hint-placeholder-val="">
-    <div class="n8n-wall-toast" style="position:fixed;left:50%;z-index:140;transform:translateX(-50%);background:#2a2318;color:#f4eee0;font-family:'Jost',sans-serif;font-size:16px;letter-spacing:.04em;padding:14px 26px;border-radius:30px;box-shadow:0 16px 40px rgba(0,0,0,.45);animation:toastIn .3s ease both;pointer-events:none">{{ toastText }}</div>
+    <div class="n8n-wall-toast" style="position:fixed;left:50%;z-index:140;transform:translateX(-50%);background:#2a2318;color:#f4eee0;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:16px;letter-spacing:.04em;padding:14px 26px;border-radius:30px;box-shadow:0 16px 40px rgba(0,0,0,.45);animation:toastIn .3s ease both;pointer-events:none">{{ toastText }}</div>
   </sc-if>
 </div>
 </x-dc>
@@ -2299,9 +2382,9 @@ class Component extends DCLogic {
   THEMES = window.WallTheme.presets;
 
   TYPEFONTS = [
+    { label: 'Clear',   css: "'Proxima Nova','Segoe UI','Jost',sans-serif", style: 'normal' },
     { label: 'Casual',  css: "'Caveat', cursive", style: 'normal' },
-    { label: 'Flowing', css: "'Dancing Script', cursive", style: 'normal' },
-    { label: 'Classic', css: "'Cormorant Garamond', serif", style: 'italic' }
+    { label: 'Flowing', css: "'Dancing Script', cursive", style: 'normal' }
   ];
 
   CH_META = {
@@ -2315,9 +2398,9 @@ class Component extends DCLogic {
   ];
 
   DEFAULT_CFG = {
-    names: 'Amara & David',
-    date: 'Saturday · 14 February 2027',
-    welcome: 'Pick up the pen and leave us a little love note',
+    names: '',
+    date: '',
+    welcome: '',
     theme: 'midnight',
     headingFont: 'serif',
     cardStyle: 'ruled',
@@ -2334,7 +2417,7 @@ class Component extends DCLogic {
     messageTemplates: true,
     smartWriter: true,
     presentation: false,
-    channels: { pen: true, type: true, whatsapp: true, telegram: true },
+    channels: { pen: true, type: true, whatsapp: false, telegram: false },
     waNumber: '',
     tgHandle: '',
     customTheme: { ...window.WallTheme.defaults },
@@ -2345,14 +2428,14 @@ class Component extends DCLogic {
     cardBgDim: 30,
     stageBgOn: false,
     stageBgImage: null,
-    stageBgDim: 20,
+    stageBgDim: 35,
     showQr: false,
     qrSourceCode: 'main-qr',
     qrRhythm: 'always',
     qrBoardScale: 100,
     qrBoardX: 50,
     qrBoardY: 50,
-    qrItems: { guest: true, whatsapp: true, telegram: true }
+    qrItems: { guest: true, whatsapp: false, telegram: false }
   };
 
   state = this.initState();
@@ -2419,9 +2502,8 @@ class Component extends DCLogic {
         messages = Array.isArray(d.messages) ? d.messages : [];
       }
     } catch (e) {}
-    if (!messages || !messages.length) {
-      messages = this.makeSeeds();
-    }
+    // Never put sample guests on a live screen while waiting for the project.
+    if (!messages) messages = [];
     messages = messages.map(m => ({ ...m, channel: m.channel || (m.inkImg || m.strokes ? 'pen' : 'type') }));
     const params = new URLSearchParams(window.location.search || '');
     const guestMode = params.get('guest') === '1' || params.get('view') === 'guest';
@@ -2431,7 +2513,7 @@ class Component extends DCLogic {
     let padTab = guestMode
       ? (requestedChannel === 'phone' ? 'phone' : 'type')
       : (requestedChannel === 'write' ? 'write' : requestedChannel === 'phone' ? 'phone' : requestedChannel === 'type' ? 'type' : 'write');
-    const ok = { write: cfg.channels.pen, type: cfg.channels.type, phone: cfg.channels.whatsapp || cfg.channels.telegram };
+    const ok = { write: cfg.channels.pen, type: cfg.channels.type, phone: this.phoneOk(cfg, guestMode) };
     if (!ok[padTab]) padTab = this.firstTab(cfg);
     this.strokes = [];
     this.curStroke = null;
@@ -2502,6 +2584,10 @@ class Component extends DCLogic {
       channel: channel || 'type',
       inkImg: null, strokes: null, selfie: null, status: 'live', ts: now - (7 - i) * 540000
     });
+    if (this.state.cfg.eventType === 'jubilee' || !this.aboutCouple(this.state.cfg)) {
+      return this.messageTemplateLibrary().map((idea,i) =>
+        mk(i+1, idea.text, CAVEAT, 'Guest '+(i+1), i, '#1b2a4a', i%2 ? .8 : -.8));
+    }
     return [
       mk(1, 'Wishing you a lifetime of stolen kisses, shared desserts and terrible inside jokes.', CAVEAT, 'Auntie Rose', 1, '#5d3a56', -1.2),
       mk(2, 'May your love story only get sweeter from here. We are so proud of you both!', DANCING, 'The Okafor family', 2, '#1b2a4a', 0.9, 'whatsapp'),
@@ -2625,7 +2711,10 @@ class Component extends DCLogic {
     const now = Date.now();
     const inviting = this.invitationActive(cfg, now);
     if (inviting !== !!this.state.inviting) this.setState({ inviting });
-    if (inviting) { this.lastAdv = now; return; }
+    if (inviting || (cfg.featuredNoteId && this.liveMsgs().some(m => m.id === cfg.featuredNoteId))) {
+      this.lastAdv = now;
+      return;
+    }
     const randomEnabled = !!(cfg.randomSelfieStyle || cfg.randomDisplayMode);
     const nextBeat = this.randomBeatFor(cfg, now);
     if (randomEnabled && nextBeat !== this.state.randomBeat) {
@@ -2651,7 +2740,8 @@ class Component extends DCLogic {
     }
   }
 
-  saveSoon(cfg, messages) {
+  saveSoon(cfg, messages, notesChanged) {
+    if (notesChanged) this._notesChanged = true;
     clearTimeout(this._saveT);
     this._saveT = setTimeout(() => {
       try { localStorage.setItem(this.KEY, JSON.stringify({ cfg, messages })); }
@@ -2670,6 +2760,7 @@ class Component extends DCLogic {
   }
 
   serverMetaPatch(d) {
+    this.serverStamp = '';
     return {
       serverOnline: true,
       serverBaseUrl: d.baseUrl || '',
@@ -2684,15 +2775,25 @@ class Component extends DCLogic {
 
   async pullServerState(initial) {
     try {
-      const r = await fetch('/api/state', { cache: 'no-store' });
+      // Every phone in the room asks this every two seconds. It names the version it has, and gets one short
+      // line back while nothing changed. The guest page shows no notes, so it asks without them.
+      const query = new URLSearchParams();
+      if (this.state.guestMode) query.set('notes', '0');
+      if (!initial && this.serverStamp) query.set('since', this.serverStamp);
+      const r = await fetch('/api/state?' + query, { cache: 'no-store' });
       if (!r.ok) throw new Error('offline');
       const d = await r.json();
+      if (d.unchanged) {
+        if (!this.state.serverOnline) this.setState({ serverOnline: true });
+        return;
+      }
       const patch = this.serverMetaPatch(d);
-      if (Array.isArray(d.messages) && d.updatedAt && d.updatedAt !== this.serverUpdatedAt) {
+      this.serverStamp = d.stamp || '';
+      if (Array.isArray(d.messages) && d.updatedAt && (d.updatedAt !== this.serverUpdatedAt || d.project?.key !== this.state.project?.key)) {
         this.serverUpdatedAt = d.updatedAt;
         const serverCfg = this.mergeCfg(d.cfg || {});
         const ch = serverCfg.channels;
-        const tabOk = { write: ch.pen, type: ch.type, phone: ch.whatsapp || ch.telegram };
+        const tabOk = { write: ch.pen, type: ch.type, phone: this.phoneOk(serverCfg, this.state.guestMode) };
         let nextPadTab = this.state.padTab;
         if (!tabOk[nextPadTab]) nextPadTab = this.firstTab(serverCfg);
         let nextPhoneTab = this.state.phoneTab;
@@ -2710,14 +2811,19 @@ class Component extends DCLogic {
     }
   }
 
+  // The notes go along only when this page changed them itself, with the version it had seen. So a change of colour
+  // never takes back an approval, and never loses a note that came in at the same moment.
   saveServerSoon(cfg, messages, immediate) {
     clearTimeout(this._serverSaveT);
+    const projectKey = this.state.project?.key;
     const send = async () => {
+      const notes = this._notesChanged || immediate ? { messages, seenAt: this.serverUpdatedAt } : {};
+      this._notesChanged = false;
       try {
         const r = await fetch('/api/state', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cfg, messages })
+          body: JSON.stringify({ cfg, projectKey, ...notes })
         });
         if (!r.ok) throw new Error('save-failed');
         const d = await r.json();
@@ -2742,7 +2848,7 @@ class Component extends DCLogic {
   setMsgs(updater, extra) {
     this.setState(s => {
       const messages = updater(s.messages);
-      this.saveSoon(s.cfg, messages);
+      this.saveSoon(s.cfg, messages, true);
       return { messages, ...(extra || {}) };
     });
   }
@@ -2812,7 +2918,7 @@ class Component extends DCLogic {
   }
   stageBgFor(cfg, theme, s) {
     if (!cfg.stageBgOn || !cfg.stageBgImage || s.guestMode) return theme.stage;
-    const d = this.dimOf(cfg.stageBgDim);
+    const d = Math.max(0, Math.min(100, Number(cfg.stageBgDim) || 0)) / 100;
     return 'linear-gradient(rgba(4,6,12,' + d + '),rgba(4,6,12,' + d + ')),' + this.cssUrl(cfg.stageBgImage) + ' center / cover no-repeat #05070c';
   }
   // A picture the host chose, made small enough to travel quickly. "done" gets it as a JPEG and how bright it is (0 to 1).
@@ -2962,11 +3068,17 @@ class Component extends DCLogic {
   undoStroke = () => { this.strokes.pop(); this.redraw(); this.setState({ strokeCount: this.strokes.length }); };
   clearPadInk = () => { this.strokes = []; this.curStroke = null; this.redraw(); this.setState({ strokeCount: 0 }); };
 
+  // WhatsApp and Telegram. A guest's own phone only offers them once the event has a real number or account.
+  phoneOk(cfg, guest) {
+    const ch = cfg.channels;
+    return !!((ch.whatsapp && (!guest || this.waReady(cfg))) || (ch.telegram && (!guest || this.tgReady(cfg))));
+  }
+
   firstTab(cfg) {
     const ch = cfg.channels;
     if (ch.type) return 'type';
     if (ch.pen) return 'write';
-    if (ch.whatsapp || ch.telegram) return 'phone';
+    if (this.phoneOk(cfg, this.state && this.state.guestMode)) return 'phone';
     return 'none';
   }
 
@@ -2975,7 +3087,7 @@ class Component extends DCLogic {
     const cfg = this.state.cfg;
     const ch = cfg.channels;
     let tab = this.state.padTab;
-    const ok = { write: ch.pen, type: ch.type, phone: ch.whatsapp || ch.telegram };
+    const ok = { write: ch.pen, type: ch.type, phone: this.phoneOk(cfg, this.state.guestMode) };
     if (!ok[tab]) tab = this.firstTab(cfg);
     let phoneTab = this.state.phoneTab;
     if (phoneTab === 'whatsapp' && !ch.whatsapp) phoneTab = 'telegram';
@@ -2992,7 +3104,7 @@ class Component extends DCLogic {
   pushMessage(msg) {
     this.setState(prev => {
       const messages = [...prev.messages, msg];
-      this.saveSoon(prev.cfg, messages);
+      this.saveSoon(prev.cfg, messages, true);
       const live = messages.filter(m => m.status === 'live');
       const extra = {};
       if (msg.status === 'live') {
@@ -3044,7 +3156,7 @@ class Component extends DCLogic {
     } catch (err) {
       const detail = reachedServer && err && err.message
         ? err.message
-        : 'Check that this device is on the wedding Wi-Fi and that the media server is running.';
+        : 'Check that this device is on the event Wi-Fi and that the media server is running.';
       this.setState(prev => ({
         guestSending: false,
         guestReceipt: '',
@@ -3221,7 +3333,7 @@ class Component extends DCLogic {
     const selfieCrops = selfie ? this.normalizeSelfieCrops(opts.selfieCrops || s.padSelfieCrops) : null;
     if (s.guestSending) return;
     const ch = s.cfg.channels;
-    const tabOk = { write: ch.pen, type: ch.type, phone: ch.whatsapp || ch.telegram };
+    const tabOk = { write: ch.pen, type: ch.type, phone: this.phoneOk(s.cfg, this.state.guestMode) };
     const activePadTab = tabOk[s.padTab] ? s.padTab : this.firstTab(s.cfg);
     const isWrite = activePadTab === 'write';
     const isType = activePadTab === 'type';
@@ -3279,7 +3391,30 @@ class Component extends DCLogic {
   onPadName = (e) => this.setState({ padName: e.target.value, nameError: '', guestReceipt: '', guestSendError: '' });
   onTypeText = (e) => this.setState({ typeText: e.target.value, guestReceipt: '', guestSendError: '' });
 
+  // A wedding and a jubilee are about a couple. Any other event gets neutral words.
+  aboutCouple(cfg) { return cfg.eventType !== 'event' && cfg.eventType !== 'conference'; }
+
   messageTemplateLibrary() {
+    if (Array.isArray(this.state.cfg.messageIdeas)) return this.state.cfg.messageIdeas;
+    if (this.state.cfg.eventType === 'jubilee') {
+      return [
+        { key: 'heartfelt', tag: 'Heartfelt', title: 'Stronger every year', text: 'May the next twenty-five years bring you even more friendship, gentle laughter and a love that grows stronger with every passing year.' },
+        { key: 'joyful', tag: 'Joyful', title: 'All the way to gold', text: "What a beautiful day for two wonderful people. Twenty-five years down, and here's to laughter and adventures all the way to gold!" },
+        { key: 'blessing', tag: 'Blessing', title: 'Kept by grace', text: 'May God, who has kept you these twenty-five years, go on blessing your marriage with patience, peace, faith and a home that is always filled with love.' },
+        { key: 'thanks', tag: 'Gratitude', title: 'Thank you for the example', text: 'Thank you for showing us what it looks like to keep choosing each other, especially on ordinary days.' },
+        { key: 'playful', tag: 'Playful', title: 'Love, laughter, and dinner', text: 'May your love stay strong, your laughter stay loud, and your debates about what to eat stay very short.' },
+        { key: 'short', tag: 'Short and sweet', title: 'Happy silver jubilee', text: 'Happy silver jubilee! Wishing you both many more years of love, laughter and beautiful memories.' }
+      ];
+    }
+    if (!this.aboutCouple(this.state.cfg)) {
+      const panel = this.state.cfg.eventType === 'conference';
+      return [
+        { key:'thanks', tag:'Gratitude', title:'To the team', text:'Thank you to everyone who helped bring us together today.' },
+        { key:'moment', tag:'Highlight', title:'A moment to remember', text:'My favourite part of today was meeting so many new people.' },
+        { key:'question', tag:'Question', title:'Looking ahead', text:panel ? 'What is one thing we can put into practice tomorrow?' : 'What moment will you remember most from today?' },
+        { key:'hello', tag:'Greeting', title:'Say hello', text:'Hello from the audience! I’m glad to be here with you.' }
+      ];
+    }
     return [
       {
         key: 'heartfelt', tag: 'Heartfelt', title: 'A love that keeps growing',
@@ -3343,6 +3478,24 @@ class Component extends DCLogic {
     const relationship = source.aiRelationship || 'friend';
     const tone = source.aiTone || 'heartfelt';
     const length = source.aiLength || 'medium';
+    const silver = source.cfg.eventType === 'jubilee';
+    if (!this.aboutCouple(source.cfg)) {
+      const starts = {
+        family:'It means so much to share this with my family.', friend:'I’m glad to be here with friends.',
+        colleague:'It’s good to see the team together.', guest:'Thank you for welcoming me today.'
+      };
+      const lines = {
+        heartfelt:'I’ll remember the people I met today.', joyful:'What a joy to see everyone together!',
+        faith:'May we carry these blessings home.', playful:'Can we do this again next week?',
+        elegant:'Thank you for a memorable occasion.'
+      };
+      const ideas = this.messageTemplateLibrary();
+      const ending = ideas.length ? ideas[version % ideas.length].text : lines[tone];
+      const line = version%2 ? ending : lines[tone];
+      const detail = String(source.aiDetail || '').trim();
+      return this.limitMessageDraft([length !== 'short' && starts[relationship], detail, line,
+        length === 'full' && (version%2 ? lines[tone] : ending)].filter(Boolean).join(' '));
+    }
     const openers = {
       family: [
         'Our family is richer because your love brought us together.',
@@ -3353,11 +3506,11 @@ class Component extends DCLogic {
         'From the little moments to this beautiful day, your love has been wonderful to witness.'
       ],
       colleague: [
-        'It is a joy to celebrate this wonderful new chapter with you.',
+        silver ? 'It is a joy to celebrate twenty-five years with you.' : 'It is a joy to celebrate this wonderful new chapter with you.',
         'Your warmth and partnership shine, and it is a privilege to celebrate with you.'
       ],
       guest: [
-        'What a joy to share in this beautiful beginning.',
+        silver ? 'What a joy to share in your silver jubilee.' : 'What a joy to share in this beautiful beginning.',
         'Today is a beautiful reminder of what love can build.'
       ]
     };
@@ -3380,15 +3533,15 @@ class Component extends DCLogic {
       ],
       elegant: [
         'May the years ahead bring enduring love, quiet joy, and a life of beautiful memories.',
-        'Wishing you a graceful beginning and a marriage that becomes richer with every passing year.'
+        silver ? 'Wishing you a marriage that becomes richer with every passing year, all the way to gold.' : 'Wishing you a graceful beginning and a marriage that becomes richer with every passing year.'
       ]
     };
     const closers = {
       heartfelt: 'You deserve a lifetime of beautiful ordinary days together.',
-      joyful: 'Here is to the happiest adventure of your lives.',
+      joyful: silver ? 'Here is to the next twenty-five years.' : 'Here is to the happiest adventure of your lives.',
       faith: 'May your home always be a place of grace and welcome.',
       playful: "Keep being each other's favourite person.",
-      elegant: 'With every warm wish for the life you are building.'
+      elegant: silver ? 'With every warm wish for the years ahead.' : 'With every warm wish for the life you are building.'
     };
     const i = Math.max(0, parseInt(version, 10) || 0);
     const openerSet = openers[relationship] || openers.guest;
@@ -3446,7 +3599,7 @@ class Component extends DCLogic {
     const msg = {
       id: 'm-' + Date.now() + '-' + Math.floor(Math.random() * 9999),
       channel: s.phoneTab, inkImg: null, strokes: null,
-      text, font: "'Caveat', cursive", fontStyle: 'normal',
+      text, font: this.TYPEFONTS[0].css, fontStyle: 'normal',
       name: senderName || 'A guest', tint: Math.floor(Math.random() * this.TINTS.length),
       sourceCode: s.guestCode,
       inkHex: '#1b2a4a', selfie, selfieCrops,
@@ -3745,7 +3898,7 @@ class Component extends DCLogic {
   removeCardBg = () => this.setCfg({ cardBgImage: null, cardBg: this.state.cfg.cardBg === 'image' ? 'dark' : this.state.cfg.cardBg });
   removeStageBg = () => this.setCfg({ stageBgImage: null, stageBgOn: false });
   onCardBgDim = (e) => this.setCfg({ cardBgDim: this.rangeValue(e, 30, 0, 80) });
-  onStageBgDim = (e) => this.setCfg({ stageBgDim: this.rangeValue(e, 20, 0, 80) });
+  onStageBgDim = (e) => this.setCfg({ stageBgDim: this.rangeValue(e, 35, 0, 100) });
   toggleStageFrame = () => this.setCfg({ showStageFrame: !this.state.cfg.showStageFrame });
   toggleQrItem = (key) => {
     const qrItems = { ...(this.state.cfg.qrItems || this.DEFAULT_CFG.qrItems) };
@@ -3764,7 +3917,7 @@ class Component extends DCLogic {
       const r = await fetch('/api/project', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, ...(payload || {}) })
+        body: JSON.stringify({ action, projectKey:this.state.project?.key, ...(payload || {}) })
       });
       const d = await r.json();
       if (!r.ok || d.error) throw new Error(d.error || 'Project action failed');
@@ -4082,6 +4235,32 @@ class Component extends DCLogic {
   }
 
   // ---------- cards ----------
+  // The largest letters with which a typed note fits its card, and the space that leaves above it.
+  fitNote(text, font, w, h, most, least) {
+    const key = [w, h, font, text].join('|'), known = this.noteFits || (this.noteFits = new Map());
+    if (known.has(key)) return known.get(key);
+    const hand = /cursive/.test(font), weight = !hand && text.length <= 120 ? 700 : 400, tall = hand ? 1.32 : 1.24;
+    const pen = (this.fitCanvas || (this.fitCanvas = document.createElement('canvas'))).getContext('2d');
+    pen.font = weight + ' 100px ' + font;
+    const lines = size => text.split('\n').reduce((sum, part) => {
+      const room = w * 96 / size;      // in letters of 100 px, with a little to spare
+      let used = 0, n = 1;
+      for (const word of part.split(/\s+/).filter(Boolean)) {
+        const long = pen.measureText(word).width, gap = used ? pen.measureText(' ').width : 0;
+        if (used && used + gap + long > room) { n += 1; used = 0; }
+        else used += gap;
+        if (long > room) { n += Math.floor(long / room); used = long % room; } else used += long;
+      }
+      return sum + n;
+    }, 0);
+    let size = most;
+    while (size > least && lines(size) * size * tall > h) size -= 2;
+    const n = lines(size), fit = { size, weight, tall, lines: n, above: Math.max(0, Math.floor((h - n * size * tall) / 2)) };
+    if (known.size > 400) known.clear();
+    known.set(key, fit);
+    return fit;
+  }
+
   buildCard(msg, kind, i, theme, cfg, stampNo) {
     const dims = kind === 'grid'
       ? { w: 800, h: 388, pad: 30, textSize: 30, nameSize: 25, polW: 104, sideW: 225, circle: 52, avatarFont: 24, tapeW: 120, sideInitialSize: 90, stamp: 60, stampNote: 8, stampNum: 20, chipSize: 11 }
@@ -4108,6 +4287,9 @@ class Component extends DCLogic {
     const textPadTop = ruledText ? (kind === 'grid' ? 34 : 9) : 2;
     const textLineHeight = ruledText ? '46px' : '1.42';
     const textRightInset = polaroid ? dims.polW + 28 : 0;
+    const noteFont = msg.font || this.TYPEFONTS[0].css;
+    const fit = ruledText || !msg.text ? null : this.fitNote(msg.text, noteFont,
+      dims.w - (isSide ? dims.sideW : 0) - 2 * dims.pad - textRightInset, dims.h - 2 * dims.pad - dims.circle - 18, kind === 'grid' ? 58 : 100, dims.textSize);
     return {
       key: msg.id + '-' + kind,
       w: dims.w, h: dims.h, pad: dims.pad, rot: msg.rot || 0, anim,
@@ -4128,13 +4310,15 @@ class Component extends DCLogic {
       inkImg: msg.inkImg || null,
       hasText: !hasStrokes && !msg.inkImg && !!msg.text,
       text: msg.text || '',
-      font: msg.font || "'Caveat', cursive",
+      font: noteFont,
       fontStyle: msg.fontStyle || 'normal',
-      textSize: dims.textSize,
+      textSize: fit ? fit.size : dims.textSize,
+      textWeight: fit ? fit.weight : 400,
+      textAlign: fit && fit.lines <= 5 ? 'center' : 'left',
       textLeftInset,
       textRightInset,
-      textPadTop,
-      textLineHeight,
+      textPadTop: fit ? fit.above : textPadTop,
+      textLineHeight: fit ? fit.tall : textLineHeight,
       inkHex: skin.ink(msg.inkHex || '#1b2a4a'), inkFilter: skin.inkFilter, polaroidBg: skin.polaroid,
       name: msg.name, nameSize: dims.nameSize,
       chip: chMeta ? chMeta.label : null,
@@ -4160,15 +4344,21 @@ class Component extends DCLogic {
     const hostMode = !s.guestMode && !s.ledMode;
     const theme = window.WallTheme.resolve(cfg);
     const heading = window.WallTheme.heading(cfg);
+    const stage = window.ScanBoard.stage(cfg, s.vw, s.vh);
+    const eventLogo = window.ScanBoard.eventLogo(cfg, /^#[c-f]/i.test(window.WallTheme.resolve(cfg).bg));
+    const wedding = this.aboutCouple(cfg);
+    const audiencePrompt = cfg.audiencePrompt || (cfg.eventType === 'conference'
+      ? 'What would you like to ask the speakers?' : wedding ? 'Share a wish for the couple.' : 'Leave a message for the wall.');
     const live = this.liveMsgs();
     const pending = s.messages.filter(m => m.status === 'pending');
     const randomBeat = Number.isFinite(s.randomBeat) ? s.randomBeat : this.randomBeatFor(cfg);
     const selfieStyle = this.effectiveSelfieStyle(cfg, randomBeat);
-    const mode = this.effectiveDisplayMode(cfg, randomBeat);
+    const selectedIndex = live.findIndex(m => m.id === cfg.featuredNoteId);
+    const mode = selectedIndex >= 0 ? 'single' : this.effectiveDisplayMode(cfg, randomBeat);
     const displayCfg = (selfieStyle === cfg.selfieStyle && mode === cfg.displayMode)
       ? cfg
       : { ...cfg, selfieStyle, displayMode: mode };
-    const idx = live.length ? s.idx % live.length : 0;
+    const idx = selectedIndex >= 0 ? selectedIndex : live.length ? s.idx % live.length : 0;
     const ch = cfg.channels;
     const orderedMessages = [...s.messages].sort((a, b) => b.ts - a.ts);
     const messageFilter = ['pending', 'live', 'all'].includes(s.messageFilter) ? s.messageFilter : 'pending';
@@ -4217,7 +4407,7 @@ class Component extends DCLogic {
         tintBg: p.bg,
         inkImg: message.inkImg || null,
         text: message.inkImg ? null : (message.text || null),
-        font: message.font || "'Caveat', cursive",
+        font: message.font || this.TYPEFONTS[0].css,
         fontStyle: message.fontStyle || 'normal',
         inkHex: message.inkHex || '#1b2a4a',
         canApprove: message.status === 'pending',
@@ -4284,7 +4474,7 @@ class Component extends DCLogic {
               key: m.id + '-mini', paperImg: sk.img, paperSize: sk.size, tintBg: sk.bg, shadow: theme.shadow + sk.edge,
               rot: (k % 2 ? -0.8 : 0.8),
               inkImg: m.inkImg || null, hasText: !m.inkImg && !!m.text,
-              text: m.text || '', font: m.font || "'Caveat', cursive", fontStyle: m.fontStyle || 'normal',
+              text: m.text || '', font: m.font || this.TYPEFONTS[0].css, fontStyle: m.fontStyle || 'normal',
               textLeftInset: cfg.cardStyle === 'ruled' && sk.lines ? 80 : 0,
               textLineHeight: cfg.cardStyle === 'ruled' && sk.lines ? '46px' : '1.35',
               inkHex: sk.ink(m.inkHex || '#1b2a4a'), inkFilter: sk.inkFilter, name: m.name
@@ -4295,7 +4485,54 @@ class Component extends DCLogic {
     }
     if (mode === 'featured' && cards.length) { cards[0].w = 1000; cards[0].h = 600; }
 
+    // Choose the best fitting number of columns. Keep message art, handwriting
+    // and cropped photos together, and move the featured queue below on portrait.
     const gridMode = mode === 'grid';
+    const headingWidth = stage.width - 360;
+    const extraRows = (text,average) => Math.max(0,Math.ceil((text || '').length * average / headingWidth)-1);
+    const centerTop = (gridMode ? 184 : 260)
+      + 26*extraRows(cfg.date,16) + 23*extraRows(cfg.welcome,11)
+      + (cards.some(card => card.spotlight) ? 52 : 0);
+    const usableWidth = stage.width - 100, usableHeight = stage.height - centerTop - 136;
+    const stackedRail = railCards.length > 0 && stage.ratio < 1.22;
+    const cardGap = 38;
+    let cardScale = 1, cardWidth = 0;
+    if (cards.length) {
+      const {w,h} = cards[0];
+      cardScale = 0;
+      for (let cols = 1; cols <= cards.length; cols++) {
+        const rows = Math.ceil(cards.length / cols);
+        const width = cols*w + (cols-1)*cardGap;
+        const totalWidth = width + (railCards.length && !stackedRail ? 376 : 0);
+        const totalHeight = h*rows + (rows-1)*cardGap + (stackedRail ? 236 : 0);
+        const scale = Math.min(usableWidth / totalWidth, usableHeight / totalHeight);
+        if (scale > cardScale) { cardScale = scale; cardWidth = width; }
+      }
+    }
+    const titleSize = gridMode ? 58 : 88;
+    const fitTitle = row => {
+      if (!row) return;
+      const fit = (force = false) => {
+        if (!row.isConnected) return;
+        const title = row.querySelector('.n8n-event-title');
+        if (!title || !row.clientWidth) return;
+        const key = [row.clientWidth,titleSize,heading.family,title.textContent].join('|');
+        if (!force && key === row.fitKey && title.style.fontSize === row.fitSize) return;
+        // Let long event names use a balanced second line before reducing type.
+        row.classList.toggle('tight', row.clientWidth < 1000);
+        let lo=1, hi=titleSize;
+        while (lo < hi) {
+          const size = Math.ceil((lo+hi)/2);
+          title.style.fontSize = size+'px';
+          if (title.offsetHeight <= titleSize*1.05+6 && title.scrollWidth <= title.clientWidth+1) lo = size;
+          else hi = size-1;
+        }
+        row.fitKey = key;
+        title.style.fontSize = row.fitSize = lo+'px';
+      };
+      fit();
+      if (document.fonts.status === 'loading') document.fonts.ready.then(()=>fit(true));
+    };
     const dots = live.length > 1 && live.length <= 14 ? live.map((m, i2) => ({
       key: 'd' + i2, bg: i2 === idx ? theme.accent : theme.dot, scale: i2 === idx ? 1.35 : 1
     })) : [];
@@ -4339,7 +4576,7 @@ class Component extends DCLogic {
 
     const counterText = live.length === 0
       ? 'waiting for the first note'
-      : live.length + (live.length === 1 ? ' note' : ' notes') + ' from our favourite people';
+      : live.length + (live.length === 1 ? ' note' : ' notes') + (wedding ? ' from our favourite people' : ' on the wall');
 
     // monogram
     const parts = (cfg.names || '').split(/&| and /i).map(x => x.trim()).filter(Boolean);
@@ -4369,12 +4606,12 @@ class Component extends DCLogic {
 
     // pad tabs
     let activePadTab = s.padTab;
-    const tabOk = { write: ch.pen, type: ch.type, phone: ch.whatsapp || ch.telegram };
+    const tabOk = { write: ch.pen, type: ch.type, phone: this.phoneOk(cfg, this.state.guestMode) };
     if (!tabOk[activePadTab]) activePadTab = this.firstTab(cfg);
     const tabDefs = [
       ch.type && { id: 'type', label: 'Type', icon: '⌨' },
       ch.pen && { id: 'write', label: 'Handwrite', icon: '✍' },
-      (ch.whatsapp || ch.telegram) && { id: 'phone', label: 'Your phone', icon: '▤' }
+      this.phoneOk(cfg, s.guestMode) && { id: 'phone', label: 'Your phone', icon: '▤' }
     ].filter(Boolean);
     const padTabs = tabDefs.map(t => ({
       label: t.label, icon: t.icon,
@@ -4386,7 +4623,7 @@ class Component extends DCLogic {
     const noChannels = tabDefs.length === 0;
     const tabWrite = !noChannels && activePadTab === 'write' && ch.pen;
     const tabType = !noChannels && activePadTab === 'type' && ch.type;
-    const tabPhone = !noChannels && activePadTab === 'phone' && (ch.whatsapp || ch.telegram);
+    const tabPhone = !noChannels && activePadTab === 'phone' && this.phoneOk(cfg, s.guestMode);
 
     const hasGuestName = (s.padName || '').trim().length > 0;
     const canSubmit = !s.guestSending && hasGuestName && (tabWrite ? s.strokeCount > 0 : (tabType ? s.typeText.trim().length > 0 : false));
@@ -4408,7 +4645,7 @@ class Component extends DCLogic {
       aiPill('Family', 'family', s.aiRelationship, 'aiRelationship'),
       aiPill('Friend', 'friend', s.aiRelationship, 'aiRelationship'),
       aiPill('Colleague', 'colleague', s.aiRelationship, 'aiRelationship'),
-      aiPill('Wedding guest', 'guest', s.aiRelationship, 'aiRelationship')
+      aiPill('Guest', 'guest', s.aiRelationship, 'aiRelationship')
     ];
     const aiTonePills = [
       aiPill('Heartfelt', 'heartfelt', s.aiTone, 'aiTone'),
@@ -4430,12 +4667,12 @@ class Component extends DCLogic {
     const pm = this.CH_META[s.phoneTab] || this.CH_META.whatsapp;
     const phoneMsgs = s.messages.filter(m => m.channel === s.phoneTab).slice(-4);
     const phoneBubbles = [
-      { key: 'greet', justify: 'flex-start', bg: '#ffffff', radius: '4px 14px 14px 14px', name: null, text: 'Hi! This is ' + cfg.names + '\u2019s wedding wall. Reply here and your note lands on the LED screen.' },
+      { key: 'greet', justify: 'flex-start', bg: '#ffffff', radius: '4px 14px 14px 14px', name: null, text: cfg.names + ' · ' + audiencePrompt },
       ...phoneMsgs.map((m, i2) => ({ key: 'pb' + i2 + m.id, justify: 'flex-end', bg: pm.soft, radius: '14px 4px 14px 14px', name: m.name, text: m.text || '(handwritten note)' }))
     ];
     const phoneSubtabs = [
-      ch.whatsapp && { id: 'whatsapp', label: 'WhatsApp' },
-      ch.telegram && { id: 'telegram', label: 'Telegram' }
+      ch.whatsapp && (!s.guestMode || this.waReady(cfg)) && { id: 'whatsapp', label: 'WhatsApp' },
+      ch.telegram && (!s.guestMode || this.tgReady(cfg)) && { id: 'telegram', label: 'Telegram' }
     ].filter(Boolean).map(t => ({
       label: t.label,
       bg: s.phoneTab === t.id ? this.CH_META[t.id].accent : 'transparent',
@@ -4457,7 +4694,7 @@ class Component extends DCLogic {
     ].filter(Boolean);
 
     const showWallQr = this.invitationActive(cfg, Date.now());
-    const drawScanBoard = el => { if (el) window.ScanBoard.draw(el, cfg, this.baseAppUrl()); };
+    const drawScanBoard = el => { if (el) window.ScanBoard.draw(el, cfg, this.baseAppUrl(), stage); };
     const { qrRhythm, qrBoardScale: cfgQrBoardScale, qrBoardX: cfgQrBoardX, qrBoardY: cfgQrBoardY } = window.ScanBoard.settings(cfg);
 
     // settings channel pills
@@ -4566,7 +4803,11 @@ class Component extends DCLogic {
 
     return {
       // stage + theme
-      stageScale: Math.min(s.vw / 1920, s.vh / 1080),
+      stageScale: stage.scale, stageWidth: stage.width, stageHeight: stage.height, riseDistance: -1.22*stage.height,
+      eventLogo, audiencePrompt, fitTitle,
+      relationshipPrompt: wedding ? 'How do you know the couple?' : 'How are you joining us?',
+      guestWelcome: !!cfg.welcome && cfg.welcome !== audiencePrompt,
+      emptyTitle: wedding ? 'The guest book is open' : 'Be the first to share',
       stageBg: this.stageBgFor(cfg, theme, s),
       accent: theme.accent,
       accentStart: theme.start || theme.accent, accentEnd: theme.end || theme.accent,
@@ -4584,16 +4825,19 @@ class Component extends DCLogic {
 
       // heading
       cfgNames: cfg.names, cfgDate: cfg.date, cfgWelcome: cfg.welcome,
-      showWelcome: !!cfg.welcome && !gridMode,
+      showWelcome: !!cfg.welcome,
       titleFont: heading.family,
       titleStyle: 'normal',
       titleWeight: heading.weight,
-      titleSize: gridMode ? 58 : 88,
+      titleSize,
       eyebrowSize: gridMode ? 17 : 21,
       headTop: gridMode ? 30 : 58,
       headGap: gridMode ? 10 : 16,
-      centerTop: gridMode ? 160 : 250,
-      cardGap: 38,
+      centerTop, cardGap, cardScale, cardWidth,
+      layoutGap: railCards.length ? 46 : 0,
+      cardDirection: stackedRail ? 'column' : 'row',
+      railClass: stackedRail ? 'n8n-rail-row' : 'n8n-rail',
+      railWidth: stackedRail ? 1000 : 330, railDirection: stackedRail ? 'row' : 'column',
 
       // cards
       cards, railCards,
@@ -4773,7 +5017,7 @@ class Component extends DCLogic {
       showCustomTheme: cfg.theme === 'custom',
       customThemePreview,
       customColorRows,
-      headingPills: [pill('Wedding script', cfg.headingFont === 'script', () => this.setCfg({ headingFont: 'script' })), pill('Modern', cfg.headingFont === 'serif', () => this.setCfg({ headingFont: 'serif' }))],
+      headingPills: [pill('Script', cfg.headingFont === 'script', () => this.setCfg({ headingFont: 'script' })), pill('Modern', cfg.headingFont === 'serif', () => this.setCfg({ headingFont: 'serif' }))],
       paperPills: [pill('Ruled', cfg.cardStyle === 'ruled', () => this.setCfg({ cardStyle: 'ruled' })), pill('Plain', cfg.cardStyle === 'plain', () => this.setCfg({ cardStyle: 'plain' })), pill('Grid paper', cfg.cardStyle === 'grid', () => this.setCfg({ cardStyle: 'grid' }))],
       selfiePills: [pill('Photo panel', selfieStyle === 'side', () => this.selectSelfieStyle('side')), pill('Polaroid pin', selfieStyle === 'polaroid', () => this.selectSelfieStyle('polaroid')), pill('Circle by name', selfieStyle === 'circle', () => this.selectSelfieStyle('circle'))],
       selfieRandomOn: !!cfg.randomSelfieStyle,
@@ -4850,7 +5094,7 @@ class Component extends DCLogic {
       stageBgIsImage: !!(cfg.stageBgOn && cfg.stageBgImage),
       hasStageBgImage: !!cfg.stageBgImage,
       stageBgThumb: cfg.stageBgImage ? this.cssUrl(cfg.stageBgImage) : 'none',
-      cfgStageBgDim: Math.round(this.dimOf(cfg.stageBgDim) * 100),
+      cfgStageBgDim: cfg.stageBgDim,
       onStageBgDim: this.onStageBgDim, pickStageBg: this.pickStageBg, removeStageBg: this.removeStageBg,
       setStageBgInput: this.setStageBgInput, onStageBgPicked: this.onStageBgPicked,
       qrRhythmPills: [qrRhythmPill('At intervals', 'cycle'), qrRhythmPill('Always show', 'always')],
@@ -4901,7 +5145,7 @@ class Component extends DCLogic {
       reviewTintBg: reviewPaper.bg,
       reviewInkImg: reviewMessage ? (reviewMessage.inkImg || null) : null,
       reviewText: reviewMessage && !reviewMessage.inkImg ? (reviewMessage.text || null) : null,
-      reviewFont: reviewMessage ? (reviewMessage.font || "'Caveat', cursive") : "'Caveat', cursive",
+      reviewFont: (reviewMessage && reviewMessage.font) || this.TYPEFONTS[0].css,
       reviewFontStyle: reviewMessage ? (reviewMessage.fontStyle || 'normal') : 'normal',
       reviewInkHex: reviewMessage ? (reviewMessage.inkHex || '#1b2a4a') : '#1b2a4a',
       reviewTextLeft: cfg.cardStyle === 'ruled' ? '98px' : '8%',

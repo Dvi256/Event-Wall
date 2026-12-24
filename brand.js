@@ -7,6 +7,9 @@ window.EVENT_BRAND = {
   logoAnimated: './logo/RS-logo-animated-white.svg',   // draws itself once when a page opens
   icon: './logo/icon.svg'                              // the small picture in the browser tab
 };
+// The shared scripts reach the server and the event's pictures through these two.
+window.wallFetch = function (path, options) { return window.fetch(path, options); };
+window.wallMedia = function (value) { return value; };
 (function () {
   var brand = window.EVENT_BRAND;
   if (!brand || !brand.icon) return;
@@ -59,7 +62,7 @@ window.WallTheme = (function () {
   function heading(cfg) {
     return cfg.headingFont === 'script'
       ? { family: "'Dancing Script', cursive", weight: 600, label: 'Wedding script' }
-      : { family: "'Jost', sans-serif", weight: 400, label: 'Modern' };
+      : { family: "'Proxima Nova','Segoe UI','Jost', sans-serif", weight: 700, label: 'Modern' };
   }
   function logo(light) {
     const brand = window.EVENT_BRAND || {};

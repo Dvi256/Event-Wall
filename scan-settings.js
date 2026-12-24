@@ -25,11 +25,12 @@
     #scan-dialog .left {background:#14171c;padding:20px 22px;min-width:0}
     #scan-dialog .right {border-left:1px solid var(--line);padding:20px 22px;min-width:0}
     #scan-dialog .caption {color:var(--soft);font-size:11px;text-transform:uppercase;letter-spacing:1.45px;font-weight:600;margin-bottom:12px}
-    #scan-dialog .movie {background:#101013;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;box-shadow:0 0 0 1px #ffffff20}
-    #scan-dialog :is(.artwork,.thumbnail) {display:block;width:1920px;height:1080px;pointer-events:none;transform-origin:0 0;position:absolute;top:0;left:0}
+    #scan-dialog .movie {background:#101013;position:relative;width:min(100%,calc(47vh * var(--wall-ratio)));margin:auto;aspect-ratio:var(--wall-ratio);overflow:hidden;border-radius:8px;box-shadow:0 0 0 1px #ffffff20}
+    #scan-dialog :is(.artwork,.thumbnail) {display:block;width:var(--wall-w);height:var(--wall-h);pointer-events:none;transform-origin:0 0;position:absolute;top:0;left:0}
     #scan-dialog #expand-preview {display:flex;align-items:center;gap:7px;color:#e2e5ec;font-size:12px;font-weight:500;letter-spacing:0}
     #scan-dialog #expand-preview svg {width:15px;height:15px}
-    #scan-dialog.expanded {width:min(96vw,calc((95vh - 98px) * 16 / 9 + 44px))}
+    #scan-dialog.expanded {width:min(96vw,calc((95vh - 98px) * var(--wall-ratio) + 44px))}
+    #scan-dialog.expanded .movie {width:100%}
     #scan-dialog.expanded .sgrid {display:block}
     #scan-dialog.expanded :is(header,.right,.timing,footer) {display:none}
     #scan-dialog .timing {margin-top:18px;display:flex;flex-direction:column;gap:12px}
@@ -47,7 +48,7 @@
     #scan-dialog .dest label {display:flex;gap:8px;align-items:center}
     #scan-dialog .theme {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
     #scan-dialog .theme button {display:grid;gap:6px;font-size:12px;padding:4px 4px 6px;border:1px solid #454953;border-radius:9px}
-    #scan-dialog .mini {display:block;width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:5px}
+    #scan-dialog .mini {display:block;width:min(100%,calc(70px * var(--wall-ratio)));margin:auto;aspect-ratio:var(--wall-ratio);position:relative;overflow:hidden;border-radius:5px}
     #scan-dialog .theme [aria-pressed=true]{border-color:var(--highlight);color:var(--highlight);background:color-mix(in srgb,var(--tone) 9%,transparent);font-weight:600}
     #scan-dialog .sub {font-weight:600;color:var(--highlight)}
     #scan-dialog .sbtn {border:1px solid #474d58;background:#2d323c;color:#eef0f5;padding:8px 15px;border-radius:8px;font-weight:500;white-space:nowrap;font-size:13px}
@@ -162,7 +163,7 @@
         <button type="submit" class="sbtn primary">Apply changes</button>
       </footer>
     </form>`;
-    const logo=window.WallTheme.logo(false);
+    const logo=api.eventLogo(cfg,false);
     if(logo) $('.si').src=logo;
     else $('.si').hidden=true;
     $('#wall-style').textContent=theme.label.replace(/^n8n /,'')+' · '+window.WallTheme.heading(cfg).label;
@@ -188,6 +189,10 @@
     }
     function paint() {
       const display={...cfg,...draft};
+      const stage=api.stage(display);
+      modal.style.setProperty('--wall-ratio',stage.ratio);
+      modal.style.setProperty('--wall-w',stage.width+'px');
+      modal.style.setProperty('--wall-h',stage.height+'px');
       const valid=api.destinations({...display,qrItems:{}},base).map(x=>x.kind);
       const selected=api.destinations(display,base);
       const cycle=draft.qrRhythm==='cycle';
@@ -220,9 +225,9 @@
       submit.disabled=busy||reading||noCodes||!Object.keys(patch()).length;
       $('#scan-tip').textContent=noCodes?'Select at least one available QR code.':'The Welcome screen keeps its own QR code.';
       $('#scan-tip').classList.toggle('error',noCodes);
-      api.draw($('.artwork'),display,base);
+      api.draw($('.artwork'),display,base,stage);
       if(tab==='design') each('[data-theme]',button=>{
-        api.draw(button.querySelector('.thumbnail'),{...display,qrStyle:button.dataset.theme},base);
+        api.draw(button.querySelector('.thumbnail'),{...display,qrStyle:button.dataset.theme},base,stage);
       });
     }
     function error(message) {
@@ -267,7 +272,7 @@
     $('#expand-preview').onclick=togglePreview;
     const observer=new ResizeObserver(entries=>{
       for(const {target,contentRect} of entries) {
-        target.firstElementChild.style.transform='scale('+contentRect.width/1920+')';
+        target.firstElementChild.style.transform='scale('+contentRect.width/api.stage(cfg).width+')';
       }
     });
     each('.movie,.mini',el=>observer.observe(el));
@@ -275,7 +280,11 @@
       if(busy)e.preventDefault();
       else if(modal.classList.contains('expanded')){e.preventDefault();togglePreview()}
     });
-    modal.addEventListener('close',()=>{observer.disconnect();modal.remove()});
+    window.addEventListener('resize',paint);
+    modal.addEventListener('close',()=>{
+      window.removeEventListener('resize',paint);
+      observer.disconnect();modal.remove();
+    });
     $('form').onsubmit=async event=>{
       event.preventDefault();
       if($('.primary').disabled) return;

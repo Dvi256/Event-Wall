@@ -201,34 +201,40 @@
       "  --wg-nav-height:calc(var(--wg-safe-bottom) + var(--wg-menu,0px));",
       "  scroll-padding-bottom:var(--wg-nav-height);",
       "}",
-      ".wg-back{position:fixed;inset:0;z-index:2147483000;display:flex;padding:20px;overflow:auto;box-sizing:border-box;background:var(--wg-bg,radial-gradient(900px 600px at 80% 10%,rgba(255,60,0,.16),transparent 60%),#0e0918);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif;color:#d1cece;-webkit-text-size-adjust:100%}",
+      ".wg-back{position:fixed;inset:0;z-index:2147483000;display:flex;padding:20px;overflow:auto;box-sizing:border-box;background:var(--wg-bg,radial-gradient(900px 600px at 80% 10%,rgba(255,60,0,.16),transparent 60%),#0e0918);font-family:'Proxima Nova','Segoe UI','Jost',system-ui,-apple-system,'Segoe UI',sans-serif;color:#d1cece;-webkit-text-size-adjust:100%}",
       ".wg-back{padding:calc(20px + var(--wg-safe-top)) calc(20px + var(--wg-safe-right)) calc(20px + var(--wg-safe-bottom)) calc(20px + var(--wg-safe-left))}",
       ".wg-card{width:100%;max-width:420px;margin:auto;box-sizing:border-box;background:var(--wg-card,#171020);border:1px solid var(--wg-line,#393247);border-radius:18px;padding:28px 22px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 28px 72px rgba(5,2,10,.6)}",
       ".wg-logo{display:block;height:92px;width:auto;max-width:74%;margin:0 auto 14px;object-fit:contain}",
-      ".wg-names{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:30px;line-height:1.1;color:#f5f3f7;text-align:center}",
+      ".wg-names{font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:26px;line-height:1.1;color:#f5f3f7;text-align:center}",
       ".wg-title{margin:0;font-size:21px;font-weight:500;line-height:1.2;color:#f5f3f7;text-align:center}",
       ".wg-lead{margin:0 0 4px;font-size:15.5px;line-height:1.45;color:#a9a5ad;text-align:center}",
       ".wg-label{display:flex;flex-direction:column;gap:6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#a9a5ad}",
       ".wg-label i{font-style:normal;text-transform:none;letter-spacing:0;color:#8f8998}",
       ".wg-input{box-sizing:border-box;width:100%;border:1px solid #ddd2ba;background:#fffdf6;border-radius:10px;padding:13px 14px;font-family:inherit;font-size:17px;color:#3a3226;outline:none}",
       ".wg-input:focus{border-color:var(--wg-focus,#ff5c20);box-shadow:0 0 0 3px var(--wg-ring,rgba(255,92,32,.3))}",
+      ".wg-fill{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;box-sizing:border-box;margin-top:-4px;padding:11px 14px;border:1px solid var(--wg-focus,#ff5c20);border-radius:10px;background:rgba(255,255,255,.07);color:#fff;font-family:inherit;font-size:17px;font-weight:600;text-align:left;cursor:pointer}",
+      ".wg-fill[hidden]{display:none}",
+      ".wg-fill span{flex:none;font-size:13px;font-weight:400;color:#a9a5ad}",
       ".wg-error{min-height:20px;font-size:14.5px;line-height:1.35;color:#ff9b94}",
       ".wg-btn{border:none;border-radius:12px;padding:15px 12px;font-family:inherit;font-size:17px;font-weight:600;letter-spacing:.03em;color:#fff;background:var(--wg-grad,linear-gradient(30deg,#fd8925,#ff0c00));cursor:pointer}",
       ".wg-btn:disabled{opacity:.6;cursor:default}",
       ".wg-btn:focus-visible,.wg-link:focus-visible,.wg-quiz a:focus-visible,.wg-quiz button:focus-visible{outline:2px solid #fff;outline-offset:2px}",
-      ".wg-link{border:none;background:none;color:#a9a5ad;font-family:inherit;font-size:15px;padding:8px;cursor:pointer;text-decoration:underline}",
+      ".wg-link{border:none;border-radius:8px;background:#ffffff12;color:#dedce6;font-family:inherit;font-size:15px;padding:8px 12px;cursor:pointer}",
+      ".wg-link:hover{background:#ffffff21}",
       ".wg-note{margin:0;font-size:13px;line-height:1.4;color:#8f8998;text-align:center}",
-      ".wg-quiz{position:fixed;left:calc(12px + var(--wg-safe-left));right:calc(12px + var(--wg-safe-right));bottom:calc(11px + var(--wg-nav-height));z-index:2147482000;display:flex;align-items:center;gap:8px;max-width:520px;margin:0 auto;padding:6px 6px 6px 16px;border-radius:14px;background:var(--wg-grad,linear-gradient(30deg,#fd8925,#ff0c00));box-shadow:0 14px 34px rgba(5,2,10,.55);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif}",
+      ".wg-quiz{position:fixed;left:calc(12px + var(--wg-safe-left));right:calc(12px + var(--wg-safe-right));bottom:calc(11px + var(--wg-nav-height));z-index:2147482000;display:flex;align-items:center;gap:8px;max-width:520px;margin:0 auto;padding:6px 6px 6px 16px;border-radius:14px;background:var(--wg-grad,linear-gradient(30deg,#fd8925,#ff0c00));box-shadow:0 14px 34px rgba(5,2,10,.55);font-family:'Proxima Nova','Segoe UI','Jost',system-ui,-apple-system,'Segoe UI',sans-serif}",
       ".wg-quiz a{flex:1;color:#fff;text-decoration:none;font-size:16px;font-weight:600;padding:8px 0}",
       ".wg-quiz a span{display:block;font-size:13px;font-weight:400;opacity:.92}",
       ".wg-quiz button{flex:none;width:40px;height:40px;border:none;border-radius:10px;background:rgba(0,0,0,.2);color:#fff;font-size:18px;cursor:pointer}",
-      ".wg-nav{position:fixed;left:0;right:0;bottom:var(--wg-safe-bottom);z-index:2147481000;display:flex;justify-content:center;gap:6px;padding:6px calc(10px + var(--wg-safe-right)) 6px calc(10px + var(--wg-safe-left));box-sizing:border-box;background:var(--wg-nav,rgba(16,11,26,.96));border-top:1px solid var(--wg-line,#393247);font-family:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif}",
+      ".wg-nav{position:fixed;left:0;right:0;bottom:var(--wg-safe-bottom);z-index:2147481000;display:flex;justify-content:center;gap:6px;padding:6px calc(10px + var(--wg-safe-right)) 6px calc(10px + var(--wg-safe-left));box-sizing:border-box;background:var(--wg-nav,rgba(16,11,26,.96));border-top:1px solid var(--wg-line,#393247);font-family:'Proxima Nova','Segoe UI','Jost',system-ui,-apple-system,'Segoe UI',sans-serif}",
       ".wg-nav::after{content:'';position:absolute;top:100%;left:0;right:0;height:var(--wg-safe-bottom);background:inherit;pointer-events:none}",
       ".wg-nav a{position:relative;flex:1;max-width:160px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;color:#a9a5ad;text-decoration:none;font-size:12.5px;letter-spacing:.04em;-webkit-tap-highlight-color:transparent}",
       ".wg-nav a svg{width:23px;height:23px}",
       ".wg-nav a.on{color:#fff;background:rgba(255,255,255,.1)}",
       ".wg-nav a:focus-visible{outline:2px solid #fff;outline-offset:-2px}",
       ".wg-nav a i{position:absolute;top:6px;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:#4fd6a0;box-shadow:0 0 0 2px rgba(0,0,0,.45)}",
+      // The big screen is behind the guest's page. It showed faintly under the menu, and kept the phone busy.
+      "html.wg-guest .n8n-stage{display:none}",
       "html.wg-guest .n8n-guest-entry{top:var(--wg-safe-top) !important;bottom:calc(var(--wg-nav-height) + var(--wg-strip,0px)) !important;padding-left:var(--wg-safe-left);padding-right:var(--wg-safe-right);scroll-padding-block:12px}",
       // On the messages page the menu sits above the note form and below its pop-ups and messages.
       "html.wg-on-wall .wg-nav{z-index:110}",
@@ -260,6 +266,114 @@
     overlay.remove();
     overlay = null;
     updateBanner();
+  }
+
+  // This phone's own number, so a full room behind one address is not counted as one phone.
+  function device() {
+    var id = '';
+    try {
+      id = window.localStorage.getItem('wall_device_v1') || '';
+      if (!id) {
+        id = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+        window.localStorage.setItem('wall_device_v1', id);
+      }
+    } catch (err) {}
+    return id;
+  }
+
+  // Finishes a name while it is typed: a button under the field with the whole name.
+  function finishName(input, button) {
+    var timer = 0;
+    var asked = '';
+    function hide() { button.hidden = true; }
+    input.addEventListener('input', function () {
+      window.clearTimeout(timer);
+      hide();
+      var text = input.value.replace(/\s+/g, ' ').replace(/^ /, '');
+      if (!access || !access.names || !/^\S{2,}.* \S{2,}$/.test(text)) return;
+      timer = window.setTimeout(function () {
+        asked = text;
+        post('/api/guest-name', { text: text, device: device() }).then(function (res) {
+          var name = res.ok && res.data && res.data.name;
+          if (!name || asked !== text || input.value.replace(/\s+/g, ' ').replace(/^ /, '') !== text) return;
+          button.textContent = name;
+          button.appendChild(make('span', '', 'Tap to fill in'));
+          button.setAttribute('data-name', name);
+          button.hidden = false;
+        }).catch(function () {});
+      }, 260);
+    });
+    button.addEventListener('click', function () {
+      input.value = button.getAttribute('data-name') || input.value;
+      hide();
+      try { input.focus(); } catch (err) {}
+    });
+    hide();
+  }
+
+  // For the quiz: whose invitation did this guest come with? Messages are open to everyone, so it can be skipped.
+  function showCard(after) {
+    if (!current || !document.body) return;
+    closeSignIn();
+    addStyles();
+    hideBanner();
+    overlay = make('div', 'wg-back');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'wg-title');
+    var form = make('form', 'wg-card');
+    form.noValidate = true;
+    var title = make('h1', 'wg-title', 'Will you play the quiz too?');
+    title.id = 'wg-title';
+    form.appendChild(title);
+    form.appendChild(make('p', 'wg-lead', 'The quiz is for our invited guests and everyone they brought along. Type the name written on the invitation card.'));
+    var input = make('input', 'wg-input');
+    input.type = 'text';
+    input.name = 'card';
+    input.maxLength = 80;
+    input.autocomplete = 'off';
+    input.placeholder = 'First and last name on the card';
+    form.appendChild(field('Name on the card', '', input));
+    var error = make('div', 'wg-error');
+    error.setAttribute('role', 'alert');
+    form.appendChild(error);
+    var button = make('button', 'wg-btn', 'Continue');
+    button.type = 'submit';
+    form.appendChild(button);
+    var skip = make('button', 'wg-link', after === 'signin' ? 'Skip, I will just send messages' : 'Not now');
+    skip.type = 'button';
+    skip.addEventListener('click', closeSignIn);
+    form.appendChild(skip);
+    form.appendChild(make('p', 'wg-note', 'Messages and selfies are open to everyone.'));
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var card = input.value.replace(/\s+/g, ' ').trim();
+      if (card.length < 2) {
+        error.textContent = 'Please type the name on the card';
+        input.focus();
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'One moment...';
+      error.textContent = '';
+      post('/api/guest-invite', { token: current ? current.token : '', card: card }).then(function (res) {
+        if (res.ok && res.data && res.data.play) {
+          closeSignIn();
+          remember(current);
+          return;
+        }
+        button.disabled = false;
+        button.textContent = 'Try again';
+        error.textContent = 'We could not confirm that name. Check the spelling on the card, or ask one of the ushers to let you in.';
+      }).catch(function () {
+        button.disabled = false;
+        button.textContent = 'Continue';
+        error.textContent = 'No connection. Check your internet and try again';
+      });
+    });
+    overlay.appendChild(form);
+    document.body.appendChild(overlay);
+    try { input.focus(); } catch (err) {}
   }
 
   function showSignIn(options) {
@@ -299,6 +413,10 @@
     nameInput.placeholder = 'First and last name';
     nameInput.value = changing ? current.name : '';
     form.appendChild(field('Your name', '', nameInput));
+    var fill = make('button', 'wg-fill');
+    fill.type = 'button';
+    form.appendChild(fill);
+    finishName(nameInput, fill);
 
     var phoneInput = make('input', 'wg-input');
     phoneInput.type = 'tel';
@@ -346,6 +464,7 @@
           }
           closeSignIn();
           remember({ id: res.data.guest.id, name: res.data.guest.name, token: res.data.token });
+          if (res.data.play === false && !changing) showCard('signin');
         })
         .catch(function (err) {
           button.disabled = false;
@@ -476,6 +595,7 @@
       });
     },
     change: function () { showSignIn({ change: true }); },
+    card: function () { showCard(); },   // the quiz page: which invitation this guest came with
     icons: ICONS,
     // The quiz page hides the menu while a question is on the phone, and passes on where the quiz is.
     nav: function (show, quizState) {

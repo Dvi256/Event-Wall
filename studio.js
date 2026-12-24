@@ -4,10 +4,16 @@
  *   studio.html?out=1                the output window for the LED screen or projector
  *   studio.html?out=1&only=welcome   one built-in scene on its own (used by the monitors)
  *
- * The control room tells its output window what to show through the browser itself,
- * so both have to be open in the same browser on the same computer.
+ * The control room tells its output window what to show through the browser itself.
+ * On the local wall the server passes the programme on too, so an output in OBS, in another
+ * browser or on the other laptop follows, and two control rooms can work side by side.
  * The scan window patches only its own settings. Note moderation, the quiz
  * and the programme keep their separate controls.
+ *
+ * The questions for the couple are a scene of their own, apart from the guest quiz.
+ * The event's settings hold the title and the questions (cfg.couple). The programme
+ * holds which question is on the screen. The rings under it show how far the round is, or, when the
+ * event counts matching answers (cfg.couple.match), which answers matched.
  */
 (function () {
   'use strict';
@@ -17,11 +23,14 @@
   var ONLY = OUT ? String(params.get('only') || '') : '';
   var PIN = String(params.get('e') || params.get('wall') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 64);
   var DIR = location.pathname.replace(/[^/]*$/, '');
+  var projectKey = '';       // the event this page belongs to, so a late change never lands in another one
   var CHANNEL = 'studio:' + DIR;
   var PROGRAM_KEY = 'studio_program_v1:' + DIR;
   var PREFS_KEY = 'studio_prefs_v1:' + DIR;
-  var MON_W = 1280;
-  var MON_H = 720;
+  var OUTPUT_NAME = 'event-wall-output-' + location.port;
+  var REHEARSAL = !!window.WALL_REHEARSAL;      // the practice copy, served by tools/phone-preview.js
+  var ONLINE = !!window.WALL_ONLINE_ACTIVE;     // the wall on the internet: wall-online.js answers instead of the wall server
+  var BESIDE_PHONE = !!(window.frameElement && window.frameElement.id === 'studio');      // that copy with its phone on the right
   var DOT = ' \u00b7 ';
   var app = document.getElementById('app');
 
@@ -30,8 +39,9 @@
     { id: 'welcome', key: '1', name: 'Welcome', hint: 'Names and the code to join', page: 'studio.html?out=1&only=welcome' },
     { id: 'wall', key: '2', name: 'Message wall', hint: 'Notes and selfies from guests', page: '?display=led' },
     { id: 'quiz', key: '3', name: 'Quiz', hint: 'Join code, then the results show', page: 'quiz.html?view=screen' },
-    { id: 'thanks', key: '4', name: 'Thank you', hint: 'Closing card', page: 'studio.html?out=1&only=thanks' },
-    { id: 'black', key: '5', name: 'Blackout', hint: 'A dark screen', page: '' }
+    { id: 'couple', key: '4', name: 'Couple Q&A', hint: 'Questions for the couple', page: 'studio.html?out=1&only=couple' },
+    { id: 'thanks', key: '5', name: 'Thank you', hint: 'Closing card', page: 'studio.html?out=1&only=thanks' },
+    { id: 'black', key: '6', name: 'Blackout', hint: 'A dark screen', page: '' }
   ];
 
   // Interface icons on a 16 px grid, from the Showave control icon set.
@@ -58,6 +68,7 @@
     gridwall: '<rect x="1.75" y="2.25" width="12.5" height="8.75" rx="1" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.75" y="2.25" width="12.5" height="8.75" rx="1"/><path d="M5.9 2.25V11M10.1 2.25V11M1.75 6.6h12.5M8 11v2.75M5 13.75h6"/>',
     help: '<circle cx="8" cy="8" r="6.25" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><circle cx="8" cy="8" r="6.25"/><path d="M6.1 6.1a1.95 1.95 0 0 1 3.8.6c0 1.3-1.9 1.6-1.9 2.8"/><circle cx="8" cy="11.6" r=".85" fill="currentColor" stroke="none"/>',
     heart: '<path d="M8 13.5S2.25 10.25 2.25 6.4A3.05 3.05 0 0 1 8 4.95a3.05 3.05 0 0 1 5.75 1.45C13.75 10.25 8 13.5 8 13.5Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><path d="M8 13.5S2.25 10.25 2.25 6.4A3.05 3.05 0 0 1 8 4.95a3.05 3.05 0 0 1 5.75 1.45C13.75 10.25 8 13.5 8 13.5Z"/>',
+    rings: '<circle cx="5.75" cy="8" r="4" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><circle cx="5.75" cy="8" r="4"/><circle cx="10.25" cy="8" r="4"/>',
     moon: '<path d="M13.4 9.4A5.7 5.7 0 0 1 6.6 2.6a5.7 5.7 0 1 0 6.8 6.8Z" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><path d="M13.4 9.4A5.7 5.7 0 0 1 6.6 2.6a5.7 5.7 0 1 0 6.8 6.8Z"/>',
     phone: '<rect x="4.25" y="1.5" width="7.5" height="13" rx="1.75" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="4.25" y="1.5" width="7.5" height="13" rx="1.75"/><path d="M7 3.75h2"/><circle cx="8" cy="12.25" r=".75" fill="currentColor" stroke="none"/>',
     mirror: '<rect x="1.25" y="2.5" width="9.75" height="7.75" rx="1" class="showave-icon-tone" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.25" y="2.5" width="9.75" height="7.75" rx="1"/><path d="M5.25 10.25v3M3.5 13.25h3.5"/><rect x="10" y="6.25" width="4.75" height="8.25" rx="1"/>',
@@ -107,7 +118,7 @@
 
   // Pictures come from guests: only image data and ordinary web or site addresses are shown.
   function safeSrc(value) {
-    value = String(value || '');
+    value = String(window.wallMedia(value) || '');
     if (/^data:image\//i.test(value) || /^https?:\/\//i.test(value) || /^\/[^/\\]/.test(value)) return value;
     return '';
   }
@@ -116,24 +127,72 @@
   }
   function siteBase(state) { return ((state && state.baseUrl) || location.origin) + DIR; }
   function guestUrl(state) { return window.guestQrUrl(withPin(siteBase(state) + 'quiz.html?view=home')); }
+  // The questions for the couple, as saved with the event. "name" is the short form for the list of scenes.
+  var COUPLE_MAX = 12;
+  function coupleOf(state) {
+    var c = (state && state.cfg && state.cfg.couple) || {};
+    var title = String(c.title || '').trim();
+    return {
+      title: title || 'Questions for the couple',
+      name: title.replace(/^the\s+/i, '') || 'Couple Q&A',
+      match: c.match === true,
+      questions: (Array.isArray(c.questions) ? c.questions : []).map(function (q) { return String(q == null ? '' : q).trim(); })
+        .filter(Boolean).slice(0, COUPLE_MAX)
+    };
+  }
+  function artwork(value) {
+    if (!value) return '';
+    if (/^data:image\//i.test(value)) return value;
+    try {
+      var url = new URL(value, location.href);
+      // The online wall keeps its pictures in its own store, at another address.
+      var stored = ONLINE && url.href.indexOf(String((window.WALL_ONLINE || {}).supabaseUrl).replace(/\/+$/, '') + '/storage/') === 0;
+      return stored || url.origin === location.origin ? url.href : '';
+    } catch (err) { return ''; }
+  }
+  function aspect(cfg) {
+    var w = Number(cfg && cfg.outputWidth), h = Number(cfg && cfg.outputHeight);
+    return w > 0 && h > 0 && Number.isFinite(w / h) ? w / h : 0;
+  }
   function eventInfo(state) {
     var cfg = (state && state.cfg) || {};
+    var brand = window.EVENT_BRAND || {};
     return {
       names: String(cfg.names || (state && state.project && state.project.name) || ''),
       date: String(cfg.date || ''),
-      guestUrl: guestUrl(state)
+      type: cfg.eventType === 'conference' || cfg.eventType === 'event' ? cfg.eventType : 'wedding',      // a jubilee looks like a wedding
+      prompt: String(cfg.welcome || cfg.audiencePrompt || 'Leave us a message'),
+      logo: artwork(cfg.eventLogo || brand.logoAnimated || brand.logo),
+      bg: cfg.stageBgOn ? artwork(cfg.stageBgImage) : '',
+      dim: Math.max(0, Math.min(100, Number(cfg.stageBgDim ?? 35) || 0)) / 100,
+      aspect: aspect(cfg),
+      guestUrl: guestUrl(state),
+      couple: coupleOf(state)
     };
   }
 
-  function api(path, body) {
+  var moving = false;      // while an event file is loaded as a new event
+  function api(path, body, limit) {
+    if (projectKey && body && body.action) body = Object.assign({ projectKey: projectKey }, body);
     var opts = body === undefined ? { cache: 'no-store' }
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-    return fetch(path, opts).then(function (res) {
+    if (limit && window.AbortController) {      // an answer that hangs counts as no answer
+      var stop = new AbortController();
+      opts.signal = stop.signal;
+      setTimeout(function () { stop.abort(); }, limit);
+    }
+    return window.wallFetch(path, opts).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) {
           var err = new Error(data.error || 'The wall did not answer (' + res.status + ')');
           err.status = res.status;
           throw err;
+        }
+        var active = data.project && data.project.key;
+        if (active && !projectKey) projectKey = active;
+        else if (active && active !== projectKey && !moving) {      // another event was chosen: this page still holds the old one
+          location.reload();
+          throw new Error('The active event changed.');
         }
         return data;
       });
@@ -144,34 +203,66 @@
     if (!p || !sceneOf(p.live)) return null;
     var fade = Number(p.fade);
     var mix = Math.round(Number(p.mix)) || 0;     // how far the T-fader is pushed, 1 to 99
-    return { live: p.live, next: sceneOf(p.next) ? p.next : '', fade: fade >= 0 && fade <= 5000 ? fade : 800, mix: mix > 0 && mix < 100 ? mix : 0, at: Number(p.at) || 0 };
+    var step = Math.round(Number(p.step)) || 0;   // the couple's scene: 0 is the title card, then the question's number
+    return {
+      live: p.live, next: sceneOf(p.next) ? p.next : '', fade: fade >= 0 && fade <= 5000 ? fade : 800, mix: mix > 0 && mix < 100 ? mix : 0, at: Number(p.at) || 0,
+      step: Math.max(0, Math.min(COUPLE_MAX, step)), stepAt: Number(p.stepAt) || 0,
+      lit: (Array.isArray(p.lit) ? p.lit : []).filter(function (n, i, all) { return n >= 1 && n <= COUPLE_MAX && n % 1 === 0 && all.indexOf(n) === i; })
+    };
   }
   function loadProgram() {
     try { return cleanProgram(JSON.parse(localStorage.getItem(PROGRAM_KEY) || 'null')); } catch (err) { return null; }
   }
 
   var bus = null;
-  try { bus = new BroadcastChannel(CHANNEL); } catch (err) {}
   function say(message) { try { if (bus) bus.postMessage(message); } catch (err) {} }
 
-  // The two built-in cards. Wording stays neutral, so it suits any celebration.
+  // The wall server passes the programme on to pages this browser cannot reach. Only a page that is a
+  // window of its own asks: a page inside another one hears it from there. Online the database does the
+  // same, over the internet, so there the pages ask less often.
+  var SHARED = window.parent === window;
+  function pace(here, online) { return ONLINE ? online : here; }
+  var IN_OBS = !!window.obsstudio;
+  var ME = ('p' + Math.random().toString(36).slice(2)).slice(0, 12);
+  function askServer(as, body) {
+    return api('./api/program?as=' + as + '&me=' + ME + (IN_OBS ? '&in=obs' : '') + (OUT ? '&size=' + innerWidth + 'x' + innerHeight : ''), body, pace(3000, 7000));
+  }
+
+  // The same invitation appears on Preview, Programme and the independent display.
   function cardHtml(id, info) {
-    var brand = window.EVENT_BRAND || {};
-    var logo = brand.logoAnimated || brand.logo || '';
-    var frame = '<div class="w-frame"></div><div class="w-inner">' + (logo ? '<img class="w-logo" alt="" src="' + esc(logo) + '">' : '');
+    var frame = (info.bg ? '<img class="w-bg" alt="" src="' + esc(info.bg) + '">' +
+      '<div class="w-shade" style="--shade:' + info.dim + '"></div>' : '') + '<div class="w-frame"></div>';
+    var logo = info.logo ? '<img class="w-logo" alt="" src="' + esc(info.logo) + '">' : '';
+    var inner = '<div class="w-inner ' + info.type + ' ' + id + '-card"><div class="w-main">' + logo;
+    var line = '<div class="w-rule"><i></i></div>';
+    var date = info.date ? '<div class="w-date">' + esc(info.date) + '</div>' : '';
     if (id === 'thanks') {
-      return frame + '<div class="w-kicker">With love and gratitude</div><h1 class="w-names">Thank you</h1>' +
-        '<div class="w-rule"><i></i></div><div class="w-line">for celebrating with us</div>' +
-        '<div class="w-date">' + esc(info.names) + (info.names && info.date ? DOT : '') + esc(info.date) + '</div></div>';
+      return frame + inner + '<h1 class="w-names">Thank you</h1>' +
+        '<div class="w-line">' + (info.type === 'wedding' ? 'for celebrating with us' : 'for joining us') + '</div>' +
+        line + '<div class="w-kicker">' + esc(info.names) + '</div>' + date + '</div></div>';
     }
     var url = info.guestUrl;
-    return frame + '<div class="w-kicker">Welcome</div><h1 class="w-names">' + esc(info.names) + '</h1>' +
-      (info.date ? '<div class="w-date">' + esc(info.date) + '</div>' : '') +
-      '<div class="w-rule"><i></i></div><div class="w-row">' +
+    var local = /^(127\.|localhost$|\[::1\]$)/i.test(new URL(url).hostname);
+    return frame + inner + '<div class="w-kicker">Welcome</div>' +
+      '<h1 class="w-names">' + esc(info.names) + '</h1>' + date + line +
+      '<div class="w-line">' + esc(info.prompt) + '</div></div><div class="w-join">' +
       '<div class="w-qr"><img alt="QR code for guests" src="' + esc(qrSrc(url)) + '"></div>' +
-      '<div class="w-how"><b>Leave us a message</b><ol><li>Scan with your camera and tap the link</li><li>Add your name</li>' +
-      '<li>Write a note, add a selfie, play the quiz</li></ol>' +
-      '<div class="w-link">' + esc(url.replace(/^https?:\/\//, '')) + '</div></div></div></div>';
+      '<div class="w-how">' + (local ? 'Local preview' : 'Scan to join') + '</div>' +
+      '<div class="w-link">' + esc(url.replace(/^https?:\/\//, '')) + '</div></div></div>';
+  }
+
+  // What the couple's scene says above its row of rings: the title card, or one question.
+  var WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+  function coupleHtml(info, step) {
+    var c = info.couple, n = c.questions.length;
+    if (step) {
+      return '<div class="c-head"><div class="w-kicker">' + esc(c.title) + '</div><div class="c-no">Question ' + step + '</div></div>' +
+        '<div class="c-box"><div class="c-text">' + c.questions[step - 1].split(/\s*\n\s*/).map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</div></div>';
+    }
+    var brand = window.EVENT_BRAND || {};
+    var logo = brand.logoAnimated || brand.logo || '';
+    return (logo ? '<img class="w-logo" alt="" src="' + esc(logo) + '">' : '') + '<h1 class="w-names">' + esc(c.title) + '</h1><div class="w-rule"><i></i></div>' +
+      '<div class="w-line">' + (n ? WORDS[n] + (n === 1 ? ' question for ' : ' questions for ') : 'For ') + esc(info.names || 'the couple') + '</div>';
   }
 
   // A handwritten note that came as pen strokes only, drawn as a small picture.
@@ -216,9 +307,9 @@
   // =====================================================================
   function startOutput() {
     document.body.classList.add('out');
-    document.title = ONLY ? 'Scene' : 'Output';
+    document.title = ONLY ? 'Event Wall scene' : 'Event Wall · Programme';
     app.innerHTML = '<div class="stage" id="stage"></div>' + (ONLY ? ''
-      : '<div class="catch" id="catch"></div><div class="hint" id="hint">Move this window to the big screen, then click it for full screen</div>');
+      : '<div class="catch" id="catch" aria-label="Click or press F for full screen"></div><div class="hint gone" id="hint"></div>');
     var stage = byId('stage');
     var layers = {};
     var liveId = '';
@@ -226,6 +317,23 @@
     var first = true;
     var info = eventInfo(null);
     var infoKey = '';
+    var turn = { step: 0, lit: [] };      // where the couple's scene is
+    var coupleShown = '';
+    var state = {};
+
+    // The frame has the requested aspect, even on a differently shaped projector.
+    // Only the content scales. Text and QR modules stay square at every ratio.
+    function fitCard(el) {
+      var inner = el.querySelector('.w-inner');
+      if (!inner || !stage.clientHeight || !inner.offsetHeight) return;
+      var k = Math.min(1, stage.clientHeight * .85 / inner.offsetHeight);
+      inner.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+    }
+    function fitCards() {
+      ['welcome', 'thanks'].forEach(function (id) { if (layers[id]) fitCard(layers[id]); });
+      fitCouple();
+    }
+    if (window.ResizeObserver) new ResizeObserver(fitCards).observe(stage);
 
     function layerFor(id) {
       if (layers[id]) return layers[id];
@@ -236,6 +344,10 @@
         el = document.createElement('div');
         el.className = 'layer welcome';
         el.innerHTML = cardHtml(id, info);
+      } else if (id === 'couple') {
+        el = document.createElement('div');
+        el.className = 'layer welcome couple';
+        el.innerHTML = '<div class="w-frame"></div><div class="c-card"><div class="c-main"></div><div class="c-rings"></div></div>';
       } else if (!scene.page) {
         el = document.createElement('div');
         el.className = 'layer blackout';
@@ -249,7 +361,54 @@
       el.style.visibility = 'hidden';
       stage.appendChild(el);
       layers[id] = el;
+      if (id === 'couple') paintCouple();
+      if (el.classList.contains('welcome')) fitCard(el);
       return el;
+    }
+
+    // Only the part that changed is drawn again, so a ring can light up while its question stays on the screen.
+    // Nothing is drawn before the event's settings are here, so a wrong title never shows.
+    function paintCouple() {
+      var el = layers.couple;
+      if (!el || !infoKey) return;
+      var list = info.couple.questions, step = Math.min(turn.step, list.length);
+      var main = el.querySelector('.c-main'), rings = el.querySelector('.c-rings');
+      if (rings.children.length !== list.length) {
+        rings.style.setProperty('--n', list.length);
+        rings.innerHTML = list.map(function (q, i) { return '<i class="c-ring"><span></span><b>' + (i + 1) + '</b></i>'; }).join('');
+      }
+      Array.prototype.forEach.call(rings.children, function (ring, i) {
+        ring.classList.toggle('lit', info.couple.match ? turn.lit.indexOf(i + 1) >= 0 : i < step);
+        ring.classList.toggle('now', i + 1 === step);
+      });
+      var html = coupleHtml(info, step);
+      if (html !== coupleShown) {
+        coupleShown = html;
+        main.className = 'c-main' + (step ? '' : ' opening');
+        main.innerHTML = html;
+      }
+      fitCouple();
+    }
+    // The largest type that still fits: a short question fills the screen and a long one stays whole.
+    function fitCouple() {
+      var box = layers.couple && layers.couple.querySelector('.c-box');
+      if (!box || !box.clientHeight) return;
+      var type = box.firstChild;
+      var lo = 8, hi = Math.min(stage.clientWidth * 0.056, stage.clientHeight * 0.1);
+      for (var i = 0; i < 10; i++) {
+        var size = (lo + hi) / 2;
+        type.style.fontSize = size + 'px';
+        if (type.offsetHeight <= box.clientHeight && type.scrollWidth <= box.clientWidth) lo = size;
+        else hi = size;
+      }
+      // Rounded down: a hair more can push a word onto one line too many.
+      var fitted = Math.floor(lo * 2) / 2;
+      do { type.style.fontSize = fitted + 'px'; fitted -= 0.5; } while (fitted > 8 && (type.offsetHeight > box.clientHeight || type.scrollWidth > box.clientWidth));
+    }
+    function follow(program) {
+      if (!program) return;
+      turn = { step: program.step, lit: program.lit };
+      paintCouple();
     }
 
     // The new scene fades in on top of the old one, which stays whole underneath until the fade ends.
@@ -298,47 +457,120 @@
       var el = layerFor(id);
       if (!el) return;
       mixId = id;
-      el.style.transition = 'none';
+      el.style.transition = Date.now() - heardAt < 1500 ? 'none' : 'opacity .09s linear';   // steps from the server are further apart
       el.style.zIndex = '3';
       el.style.visibility = 'visible';
       el.style.opacity = String(Math.min(99, mix) / 100);
     }
     function apply(program) {
       if (!program) return;
+      follow(program);
       if (program.next) layerFor(program.next);   // loaded ahead of the take
       show(program.live, first ? 0 : program.fade);
       first = false;
       setMix(program);
     }
 
+    var stateStamp = '';
+    function renderInfo() {
+      var next = eventInfo(state);
+      var key = JSON.stringify(next);
+      if (key === infoKey) return;
+      infoKey = key;
+      info = next;
+      stage.style.width = info.aspect ? 'min(100vw, ' + (100 * info.aspect) + 'vh)' : '';
+      stage.style.height = info.aspect ? 'min(100vh, ' + (100 / info.aspect) + 'vw)' : '';
+      ['welcome', 'thanks'].forEach(function (id) { if (layers[id]) layers[id].innerHTML = cardHtml(id, info); });
+      paintCouple();
+      fitCards();
+    }
     function refreshInfo() {
-      api('./api/state').then(function (state) {
-        var next = eventInfo(state);
-        var key = JSON.stringify(next);
-        if (key === infoKey) return;
-        infoKey = key;
-        info = next;
-        ['welcome', 'thanks'].forEach(function (id) { if (layers[id]) layers[id].innerHTML = cardHtml(id, info); });
+      api('./api/state?notes=0' + (stateStamp ? '&since=' + encodeURIComponent(stateStamp) : '')).then(function (data) {
+        if (data.unchanged) return;
+        stateStamp = data.stamp || '';
+        state = data;
+        renderInfo();
       }).catch(function () {});
     }
 
-    if (ONLY) {
-      show(sceneOf(ONLY) ? ONLY : 'welcome', 0);
-    } else {
-      window.addEventListener('storage', function (ev) { if (ev.key === PROGRAM_KEY) apply(loadProgram()); });
-      if (bus) {
-        bus.onmessage = function (ev) {
-          var m = ev.data || {};
-          if (m.type === 'program') apply(cleanProgram(m.program));
-          else if (m.type === 'who') ping();
-        };
-      }
-      apply(loadProgram() || { live: 'welcome', next: '', fade: 0 });
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitCouple);
+
+    // ---------- following the control room ----------
+    // A control room in this browser is heard at once. The server brings what was changed in another browser
+    // or on the other laptop. After a word from this browser the server has to wait a moment, so that an
+    // older answer never puts an older scene back on the screen.
+    var started = false;
+    var heardAt = 0;
+    var playing = '';        // which of the server's programmes is on the screen
+    var settings = '';
+    var quickUntil = 0;
+    var linked = true;
+    function play(program) {
+      if (ONLY) follow(program);
+      else apply(program);
+    }
+    function start(program) {
+      if (started) return;
+      started = true;
+      play(program || cleanProgram({ live: 'welcome', next: '', fade: 0 }));
+      if (ONLY) show(sceneOf(ONLY) ? ONLY : 'welcome', 0);
+    }
+    function heard(program) {
+      heardAt = Date.now();
+      if (started) play(program);
+      else start(program);
+    }
+    function listen() {
+      askServer('out').then(function (a) {
+        var program = cleanProgram(a.program);
+        var key = a.boot + '.' + a.rev;
+        setLinked(true);
+        if (!started) {
+          if (program) playing = key;
+          start(program || loadProgram());
+        } else if (program && key !== playing && Date.now() - heardAt > 1500) {
+          playing = key;
+          quickUntil = Date.now() + 1500;
+          play(program);
+        }
+        if (settings && settings !== a.settings) refreshInfo();
+        settings = a.settings;
+        return Date.now() < quickUntil ? pace(40, 250) : pace(200, 700);
+      }, function (err) {
+        if (err.status === 403) setLinked(false);
+        start(loadProgram());
+        return err.status === 403 || err.status === 404 ? 5000 : pace(1000, 2000);
+      }).then(function (wait) { setTimeout(listen, wait); });
+    }
+    // A computer that has not been let in cannot know what is on air. The page says so, but never inside OBS:
+    // that picture may be on the big screen.
+    function setLinked(yes) {
+      var hint = byId('hint');
+      if (yes === linked || !hint || IN_OBS) return;
+      linked = yes;
+      if (!yes) hint.textContent = 'This screen does not follow the control room yet. On the main computer press Output, then On the other laptop, and open that link here.';
+      hint.classList.toggle('gone', yes);
+    }
+
+    if (bus) {
+      bus.onmessage = function (ev) {
+        var m = ev.data || {};
+        if (m.type === 'program') { if (!SHARED || m.via !== 'server') heard(cleanProgram(m.program)); }
+        else if (m.type === 'info') refreshInfo();
+        else if (m.type === 'who' && !ONLY) ping();
+      };
+    } else window.addEventListener('storage', function (ev) { if (ev.key === PROGRAM_KEY) heard(loadProgram()); });
+    if (SHARED) {
+      listen();
+      setTimeout(function () { start(loadProgram()); }, 1500);
+    } else start(loadProgram());
+
+    if (!ONLY) {
       ping();
+      window.addEventListener('resize', ping);
       setInterval(ping, 2000);
       window.addEventListener('pagehide', function () { say({ type: 'out-closed' }); });
 
-      var hint = byId('hint');
       var idleTimer = 0;
       var toggleFull = function () {
         try {
@@ -348,18 +580,21 @@
       };
       byId('catch').addEventListener('click', toggleFull);
       document.addEventListener('keydown', function (ev) { if (ev.key === 'f' || ev.key === 'F') toggleFull(); });
-      document.addEventListener('fullscreenchange', function () { hint.classList.add('gone'); });
-      setTimeout(function () { hint.classList.add('gone'); }, 9000);
+      // The words show only while the mouse moves over a window that is not full screen yet, so the room never sees them.
+      var hint = byId('hint');
+      var hush = function () { if (linked) hint.classList.add('gone'); };
+      document.addEventListener('fullscreenchange', hush);
       document.addEventListener('mousemove', function () {
         document.body.classList.remove('idle');
+        if (linked && !IN_OBS && !document.fullscreenElement) { hint.textContent = 'Click for full screen'; hint.classList.remove('gone'); }
         clearTimeout(idleTimer);
-        idleTimer = setTimeout(function () { document.body.classList.add('idle'); }, 2500);
+        idleTimer = setTimeout(function () { document.body.classList.add('idle'); hush(); }, 2500);
       });
     }
-    function ping() { say({ type: 'out', at: Date.now() }); }
+    function ping() { say({ type: 'out', at: Date.now(), width: innerWidth, height: innerHeight }); }
 
     refreshInfo();
-    setInterval(refreshInfo, 15000);
+    setInterval(refreshInfo, 5000);
   }
 
   // =====================================================================
@@ -387,19 +622,23 @@
     quiz: { icon: 'help', bg: '#f7a81b', fg: '#17458f', thumb: '<rect width="80" height="45" fill="#0b1026"/><rect x="11" y="6" width="34" height="3.5" rx="1.75" fill="#f4f6ff" opacity=".85"/>' +
       '<rect x="12" y="25" width="11" height="14" rx="1.5" fill="#5b93ff"/><rect x="27" y="15" width="11" height="24" rx="1.5" fill="#35d39a"/><rect x="42" y="21" width="11" height="18" rx="1.5" fill="#e9c98b"/>' +
       '<rect x="57" y="29" width="11" height="10" rx="1.5" fill="#ff7a88"/>' },
+    couple: { icon: 'rings', bg: '#0f9d8a', fg: '#fff', thumb: '<rect width="80" height="45" fill="#0a1030"/><circle cx="40" cy="-8" r="30" fill="#3d6fe0" opacity=".4"/>' +
+      '<rect x="14" y="20" width="52" height="3.5" rx="1.75" fill="#f4f6ff"/><rect x="24" y="26" width="32" height="2.5" rx="1.25" fill="#c3cae7" opacity=".75"/>' +
+      '<g fill="none" stroke-width="1.6"><path stroke="#eef2fb" d="M10.2 36.5a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0M19.2 36.5a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0M28.2 36.5a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0"/>' +
+      '<path stroke="#59648f" d="M37.2 36.5a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0M46.2 36.5a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0M55.2 36.5a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0M64.2 36.5a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0"/></g>' },
     thanks: { icon: 'heart', bg: '#901f93', fg: '#fff', thumb: '<rect width="80" height="45" fill="#0a1030"/><circle cx="40" cy="54" r="34" fill="#3d6fe0" opacity=".35"/>' +
       '<path d="M40 32c-7.5-5-10.5-8.3-10.5-12.3a5.3 5.3 0 0 1 10.5-1.4 5.3 5.3 0 0 1 10.5 1.4c0 4-3 7.3-10.5 12.3Z" fill="#e9c98b"/>' },
     black: { icon: 'moon', bg: '#c6bcd0', fg: '#572c5f', thumb: '<rect width="80" height="45" fill="#000"/>' }
   };
 
   function startRoom() {
-    document.title = 'Control Room';
+    document.title = REHEARSAL ? 'Rehearsal' : 'Control Room';
     var BRAND = window.EVENT_BRAND || {};
     var prefs = {};
     try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (err) {}
     var stored = loadProgram();
     var staleMix = !!(stored && stored.mix);
-    var P = stored || { live: 'welcome', next: 'wall', fade: 800, mix: 0, at: 0 };
+    var P = stored || { live: 'welcome', next: 'wall', fade: 800, mix: 0, at: 0, step: 0, stepAt: 0, lit: [] };
     if (!P.next || P.next === P.live) P.next = P.live === 'wall' ? 'welcome' : 'wall';
     P.mix = 0;
 
@@ -436,7 +675,7 @@
 
     var S = {
       wall: null, quiz: null, host: null, hostAt: 0,
-      online: !!window.WALL_ONLINE_ACTIVE, connected: null,
+      online: ONLINE, connected: null,
       filter: 'all', armed: '', busy: false, outSeen: 0, search: '', sel: '',
       view: 'show', max: '',
       liveView: prefs.liveView !== false,
@@ -444,9 +683,15 @@
       list: prefs.list === true, rail: prefs.rail !== false,
       layout: goodLayout(prefs.layout) || copy(DEFAULT_LAYOUT),
       hidden: goodHidden(prefs.hidden),
+      autoLeft: prefs.autoLeft ?? !prefs.sizes?.left,
       sizes: goodSizes(prefs.sizes)
     };
     var outWin = null;
+    // An operator's desktop can be ultrawide or portrait. Only the event
+    // canvas or a connected display in Fit mode can change the monitor format.
+    var defaultSize = { width: 1920, height: 1080 };
+    var outputSize = null;       // of a window of this browser. The server knows the size of the others
+    var monitorAspect = 0;
     var frames = {};
     var cache = {};
     var bodies = {};
@@ -457,10 +702,12 @@
     var popAnchor = null;
     var barLatch = false;
     var drag = null;
+    var stepped = 0;        // when the couple's scene last moved, so a double press moves one question only
 
     function savePrefs() {
       try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify({ liveView: S.liveView, fade: S.fade, list: S.list, rail: S.rail, layout: S.layout, hidden: S.hidden, sizes: S.sizes }));
+        var raw = JSON.stringify({ liveView: S.liveView, fade: S.fade, list: S.list, rail: S.rail, layout: S.layout, hidden: S.hidden, sizes: S.sizes, autoLeft: S.autoLeft });
+        localStorage.setItem(PREFS_KEY, raw);
       } catch (err) {}
     }
     function put(id, html) {
@@ -529,14 +776,14 @@
 
     // What each panel holds. The parts that change are filled in by the paint functions below.
     var CONTENT = {
-      scenes: '<div class="sc-rail"><div class="sc-dock"><div class="dockhead"><span class="grow">Scenes</span>' + sq('scene-view', 'grid', 'Thumbnails or a short list') + '</div>' +
+      scenes: '<div class="sc-rail"><div class="sc-dock"><div class="dockhead"><span class="grow">Scenes</span>' + sq('scene-view', 'grid', 'Show scene thumbnails', ' aria-controls="scenes"') + '</div>' +
         '<div id="scenes"></div><p class="sc-note">Click a scene to line it up in Preview, then Take. Double-click puts it on air. The cog opens its settings.</p></div></div>',
-      pvw: '<div class="mon"><div class="mh"><strong>Preview</strong><span class="grow"></span><span class="sub" id="next-name"></span>' +
+      pvw: '<div class="mon"><div class="mh"><strong>Preview</strong><span class="mon-size"></span><span class="grow"></span><span class="sub" id="next-name"></span>' +
         key('open-next', 'Open', 'Open this scene in a new tab, for a second screen') + '</div>' +
         '<div class="viewport"><div class="frame pvw"><div class="scr" id="mon-next"></div></div></div></div>',
-      pgm: '<div class="mon"><div class="mh"><strong>Programme</strong><span class="sub" id="live-name"></span><span class="grow"></span>' +
+      pgm: '<div class="mon"><div class="mh"><strong>Programme</strong><span class="mon-size"></span><span class="sub" id="live-name"></span><span class="grow"></span>' +
         '<span class="flag" id="flag"><i></i><span id="flag-text">Off air</span></span>' +
-        '<button type="button" class="hk" data-do="output" title="Open the window for the LED screen or projector" aria-label="Open the output window">' + icon('screen') + '</button></div>' +
+        '<button type="button" class="hk pgm-open" data-do="output" title="Open Programme on a separate display. Click the display for full screen." aria-label="Open Programme display">' + icon('screen') + '<span>Display</span></button></div>' +
         '<div class="viewport"><div class="frame" id="pgm-frame"><div class="scr" id="mon-live"></div></div></div></div>',
       fader: '<div class="fd"><div class="sgc">' +
         '<div class="sgc-head"><span class="bus pvw">PVW</span><span class="mix"><small>MIX</small><b class="num" id="mix">0%</b></span><span class="bus pgm">PGM</span>' +
@@ -557,7 +804,7 @@
         '</div></div>',
       quiz: '<div class="wf" id="q-steps"></div><div class="dockx"><div class="mh"><strong>Quiz</strong><span class="grow"></span><span class="sub" id="q-sub"></span>' +
         key('view', 'Questions', 'Questions, prizes and quiz settings', '', ' data-view="design:quiz"') + '</div><div class="tools" id="q-tools"></div><div class="flist" id="q-list"></div></div>',
-      guests: '<div class="mh"><strong>Guests</strong><span class="grow"></span><span class="sub" id="g-count"></span>' + key('x-guests', 'Export', 'Save the guest list as a spreadsheet file') + '</div>' +
+      guests: '<div class="mh"><strong>Guests</strong><span class="grow"></span><span class="sub" id="g-count"></span>' + (REHEARSAL ? '' : key('invites', 'Invitations…', 'Who can play the quiz: the list of invitations')) + key('x-guests', 'Export', 'Save the guest list as a spreadsheet file') + '</div>' +
         '<div class="g-find"><input class="fld" id="guest-search" type="search" placeholder="Find a guest by name or phone" autocomplete="off" spellcheck="false" aria-label="Find a guest"></div>' +
         '<div class="flist" id="g-list"></div>',
       notes: '<div class="sgd"><div class="sgd-top" id="n-top"></div><div class="hero" id="n-hero"></div>' +
@@ -586,7 +833,7 @@
             '<button type="button" class="band" id="band" data-menu="show" title="What the big screen shows now"></button>' +
             '<span class="grow"></span>' +
             '<div class="tbs">' +
-              '<button type="button" class="tb guest" data-do="guest-win" title="Open the guest screen in a window of its own, for a tablet or a second display">' + icon('screen') + '<span>Guest screen</span></button>' +
+              '<button type="button" class="tb guest" data-do="guest-win" title="Open the guest screen">' + icon('screen') + '<span>Guest screen</span></button>' +
               '<button type="button" class="tb scan" id="b-scan" data-do="scan" aria-label="Scan now" aria-haspopup="dialog">' + icon('qr') + '<span class="scan-title">Scan now</span><i></i></button>' +
               '<span class="tb-split"><button type="button" class="tb output" id="b-output" data-do="output" title="Open the output window, for the LED screen or projector">' + icon('playback') + '<span>Output</span></button>' +
               '<button type="button" class="tb output more" data-menu="output" title="More for the output" aria-label="More for the output">' + icon('down', 'caret') + '</button></span>' +
@@ -616,13 +863,30 @@
     });
 
     // ---------- where the windows sit ----------
+    // The guest phone has a place in the room itself: below the notes, beside Programme or floating. On the live wall it
+    // is a real guest page. In a rehearsal it is private. The online room keeps the older window, and so does a room
+    // that is itself shown beside a phone.
+    var phone = null;
+    if (!S.online && !BESIDE_PHONE) {
+      import('./dock.js').then(function (dock) {
+        phone = dock.mountPhone({ rehearsal: REHEARSAL, origin: location.origin }, {
+          windows: !NO_WINDOWS,
+          layout: function () { applyLayout(); paintTop(); paintStatus(); },
+          notify: function (message) { toast(message); },
+          preview: function () { setView('ws:led'); }
+        });
+        applyLayout();
+        paintTop();
+      }).catch(function () { phone = null; });
+    }
     function applySizes() {
       var st = byId('ws').style, z = S.sizes;
-      st.setProperty('--w-left', Math.round(z.left) + 'px');
+      st.setProperty('--w-left', S.autoLeft ? 'clamp(232px,16vw,420px)' : Math.round(z.left) + 'px');
       st.setProperty('--w-right', Math.round(z.right) + 'px');
       st.setProperty('--f-top', z.top.toFixed(4));
       st.setProperty('--h-links', Math.round(z.links) + 'px');
       st.setProperty('--h-insp', Math.round(z.insp) + 'px');
+      st.setProperty('--phone-insp', z.insp === DEFAULT_SIZES.insp ? '10%' : Math.round(z.insp) + 'px');
     }
     // A divider shows only between two windows that are both on screen. Of two dividers in a row
     // the later one stays, because it is the one that sizes the window after it.
@@ -636,6 +900,7 @@
       });
     }
     function applyLayout() {
+      phone?.sync(!S.max && S.view === 'show');
       SLOTS.forEach(function (slot) {
         var type = S.layout[slot], area = byId(slot), body = bodies[type];
         if (body.parentNode !== area) area.appendChild(body);
@@ -672,10 +937,104 @@
       return 0;
     }
     function send() {
+      keep('');
+      shared.changedAt = Date.now();
+      push();
+    }
+    // Remembered in this browser and told to its other pages.
+    function keep(via) {
       P.at = Date.now();
       try { localStorage.setItem(PROGRAM_KEY, JSON.stringify(P)); } catch (err) {}
-      say({ type: 'program', program: P });
+      say({ type: 'program', program: P, via: via });
     }
+
+    // ---------- one programme for every control room and screen ----------
+    // A control room sends only what it changed and takes everything else from the wall server, so two of them
+    // can work side by side. A change that could not be sent within a few seconds is dropped: it must not
+    // reach the big screen when the connection comes back minutes later.
+    var FIELDS = ['live', 'next', 'fade', 'mix', 'step', 'lit'];
+    var shared = { base: fieldsOf(P), boot: '', rev: 0, busy: false, joined: false, up: false, changedAt: 0, quickUntil: 0, screens: [], size: null };
+    function fieldsOf(from) {
+      var out = {};
+      FIELDS.forEach(function (f) { out[f] = copy(from[f]); });
+      return out;
+    }
+    function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+    function push(whole) {
+      if (!SHARED || !shared.joined || shared.busy) return;
+      var sent = fieldsOf(P), set = {};
+      FIELDS.forEach(function (f) { if (!same(sent[f], shared.base[f])) set[f] = sent[f]; });
+      if (!whole && !Object.keys(set).length) return;
+      shared.busy = true;
+      askServer('room', whole ? { seed: sent, roundAge: P.stepAt ? Date.now() - P.stepAt : 0 } : { set: set }).then(function (a) {
+        shared.busy = false;
+        hear(a, sent);
+      }, function () { shared.busy = false; });
+    }
+    function hear(a, sent) {
+      if (a.boot === shared.boot && a.rev < shared.rev) return;      // overtaken by a newer answer
+      shared.boot = a.boot;
+      shared.rev = a.rev;
+      shared.screens = a.screens || [];
+      if (!same(shared.size, a.size || null)) { shared.size = a.size || null; layoutFrames(); }
+      var theirs = cleanProgram(a.program);
+      if (!theirs) { if (!sent) push(true); return; }                // the server was started again: it gets ours
+      var base = sent || shared.base;
+      var late = Date.now() - shared.changedAt > 4000;
+      var moved = false, lost = false;
+      FIELDS.forEach(function (f) {
+        if (same(P[f], theirs[f])) return;
+        if (!same(P[f], base[f])) {
+          if (!late) return;                                         // changed here a moment ago: it goes out next
+          lost = true;
+        }
+        P[f] = theirs[f];
+        moved = true;
+      });
+      shared.base = fieldsOf(theirs);
+      if (moved) {
+        P.stepAt = Date.now() - (Number(a.roundAge) || 0);
+        shared.quickUntil = Date.now() + 1500;
+        keep('server');
+        paintProgram();
+        paintQuiz();
+      }
+      if (lost) toast('The connection was lost, so your last change was not sent. This is what is on air now.', true);
+      push();
+    }
+    function join() {
+      askServer('room').then(function (a) {
+        shared.joined = shared.up = true;
+        if (a.program) {
+          hear(a);
+          if (dropOldRound()) commit();
+          return;
+        }
+        if (dropOldRound() || !stored || staleMix) commit();
+        push(true);
+      }, function () {
+        shared.joined = true;
+        if (dropOldRound() || !stored || staleMix) commit();
+      }).then(function () { setTimeout(keepUp, pace(400, 1000)); });
+    }
+    function keepUp() {
+      (shared.busy ? Promise.resolve(null) : askServer('room')).then(function (a) {
+        if (a) {
+          shared.up = true;
+          if (!shared.busy) hear(a);
+        }
+        return Date.now() < shared.quickUntil ? pace(60, 250) : pace(400, 1000);
+      }, function (err) {
+        shared.up = false;
+        return err.status === 404 ? 5000 : pace(800, 2000);
+      }).then(function (wait) { setTimeout(keepUp, wait); });
+    }
+    // Where the output is open, as far as the server can tell.
+    function screenNames() {
+      return [['obs', 'OBS'], ['main', 'main computer'], ['other', ONLINE ? 'output window' : 'laptop']].filter(function (s) { return shared.screens.indexOf(s[0]) >= 0; })
+        .map(function (s) { return s[1]; });
+    }
+
     function commit() {
       send();
       paintProgram();
@@ -683,6 +1042,7 @@
     }
     function setNext(id) {
       if (!sceneOf(id) || id === P.live || id === P.next) return;
+      if (id === 'couple') dropOldRound();
       P.next = id;
       P.mix = 0;
       commit();
@@ -724,9 +1084,35 @@
       if (!scene) return '<div class="mon-card"><div><small>Pick the next scene</small></div></div>';
       return '<div class="mon-card' + (scene.page ? '' : ' dark') + '"><div><b>' + esc(scene.name) + '</b><small>' + esc(note) + '</small></div></div>';
     }
+    function monitorLabel(size) {
+      var label = size.width + ' × ' + size.height;
+      var a = size.width, b = size.height;
+      while (b) { var remainder = a % b; a = b; b = remainder; }
+      return a > 1 ? label + ' · ' + size.width / a + ':' + size.height / a : label;
+    }
     // The moving previews are real pages, laid over the two monitors. A page keeps running when its
     // scene moves from Preview to Programme, so nothing reloads at a take.
     function layoutFrames() {
+      var cfg = S.wall && S.wall.cfg;
+      var fixed = aspect(cfg);
+      var size = fixed ? { width: Number(cfg.outputWidth), height: Number(cfg.outputHeight) }
+        : (outputHere() && outputSize) || shared.size || defaultSize;
+      var ratio = size.width / size.height;
+      var label = monitorLabel(size);
+      var source = fixed ? 'The size set for the event' : size === defaultSize ? 'The usual size, until the output is open' : 'The size of the output that is open';
+      var title = source + ' · ' + label;
+      app.querySelectorAll('.mon-size').forEach(function (badge) {
+        if (badge.textContent !== label) badge.textContent = label;
+        if (badge.title !== title) badge.title = title;
+      });
+      if (ratio !== monitorAspect) {
+        monitorAspect = ratio;
+        app.style.setProperty('--monitor-ratio', ratio);
+      }
+      // Render Full HD at native resolution. Keep large LED previews bounded
+      // and use the same scale on both axes when fitting the dock.
+      var scale = Math.min(1, 2400 / Math.max(size.width, size.height));
+      var w = size.width * scale, h = size.height * scale;
       var want = {};
       if (S.liveView && S.view === 'show') {
         want[P.live] = 'mon-live';
@@ -742,8 +1128,8 @@
         if (!scene || !scene.page) return;
         var frame = frames[id];
         var r = byId(want[id]).getBoundingClientRect();
-        var k = r.width / MON_W;
-        if (r.width < 24 || r.height < 12) {      // its window is hidden or too small to show anything
+        var k = Math.min(r.width / w, r.height / h);
+        if (!(k > 0)) {
           if (frame) frame.style.visibility = 'hidden';
           return;
         }
@@ -752,13 +1138,15 @@
           frame.setAttribute('title', scene.name + ' preview');
           frame.setAttribute('tabindex', '-1');
           frame.setAttribute('aria-hidden', 'true');
-          frame.style.width = MON_W + 'px';
-          frame.style.height = MON_H + 'px';
           frame.src = pageUrl(scene);
           byId('frames').appendChild(frame);
           frames[id] = frame;
         }
-        frame.style.transform = 'translate(' + r.left.toFixed(2) + 'px,' + r.top.toFixed(2) + 'px) scale(' + k.toFixed(5) + ')';
+        frame.style.width = w + 'px';
+        frame.style.height = h + 'px';
+        var x = r.left + (r.width - k * w) / 2;
+        var y = r.top + (r.height - k * h) / 2;
+        frame.style.transform = 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + k.toFixed(6) + ')';
         frame.style.clipPath = 'inset(0 round ' + (3 / k).toFixed(1) + 'px)';
         frame.style.visibility = 'visible';
       });
@@ -771,7 +1159,7 @@
       return { all: list.length, waiting: waiting, live: list.length - waiting };
     }
     function quizShort(q) {
-      if (q.mode !== 'open') return 'Live quiz: ' + q.status;
+      if (q.mode !== 'open') return { idle: 'Not started', lobby: 'The lobby is open', scores: 'Leaderboard', ended: 'Final results' }[q.status] || 'Question ' + ((q.index || 0) + 1) + ' of ' + (q.total || 0);
       if (q.status === 'play') return 'Open: ' + (q.playing || 0) + ' started';
       if (q.status === 'show') return 'Results show is running';
       if (q.status === 'closed') return 'Closed to answers';
@@ -780,6 +1168,10 @@
     function sceneHint(scene) {
       if (scene.id === 'wall' && S.wall) return plural(counts().live, 'note on the wall', 'notes on the wall');
       if (scene.id === 'quiz' && S.quiz) return quizShort(S.quiz);
+      if (scene.id === 'couple' && S.wall) {
+        var r = round();
+        return !r.n ? 'No questions yet' : r.step ? 'Question ' + r.step + ' of ' + r.n + (r.match && r.lit.length ? DOT + r.lit.length + ' lit' : '') : 'Title card' + DOT + plural(r.n, 'question', 'questions');
+      }
       return scene.hint;
     }
     // The small readouts on the T-fader: scene names, how many notes are on the wall, a lamp for new notes.
@@ -824,16 +1216,240 @@
     // ---------- scenes ----------
     function paintScenes() {
       var none = idle();
-      byId('scenes').className = S.list ? 'list' : '';
+      var list = byId('scenes'), toggle = list.parentNode.querySelector('[data-do="scene-view"]');
+      var focused = list.contains(document.activeElement) ? document.activeElement : null;
+      var oldRow = focused && focused.closest('[data-scene]');
+      list.className = S.list ? 'list' : '';
+      if (toggle.getAttribute('aria-pressed') !== String(!S.list)) {
+        toggle.setAttribute('aria-pressed', String(!S.list));
+        toggle.title = S.list ? 'Show scene thumbnails' : 'Show the short list';
+        toggle.innerHTML = icon(S.list ? 'grid' : 'menu');
+      }
       put('scenes', SCENES.map(function (scene) {
         var live = scene.id === P.live;
         var next = !live && !none && scene.id === P.next;
-        return '<div class="scn' + (live ? ' live' : next ? ' next' : '') + '" role="button" tabindex="0" data-scene="' + scene.id + '"' +
-          ' title="' + (live ? 'On the big screen now' : 'Click to line it up in Preview. Double-click to put it on air') + '">' +
-          '<span class="thumb"><svg viewBox="0 0 80 45" aria-hidden="true">' + ART[scene.id].thumb + '</svg>' + (live ? '<i class="tg air">ON AIR</i>' : next ? '<i class="tg nx">NEXT</i>' : '') + '</span>' +
-          '<span class="nm"><b>' + esc(scene.name) + '</b><small>' + esc(sceneHint(scene)) + '</small></span>' +
-          '<button type="button" class="scn-gear" data-do="scene-set" data-id="' + scene.id + '" title="Settings for this scene" aria-label="Settings for ' + esc(scene.name) + '">' + icon('gear') + '</button></div>';
+        var hint=esc(sceneHint(scene));
+        return '<div class="scn' + (live ? ' live' : next ? ' next' : '') + '" data-scene="' + scene.id + '">' +
+          '<button type="button" class="scn-cue" aria-pressed="' + next + '" title="' + esc(scene.name) + ' · ' + hint + '">' +
+          '<span class="thumb"><svg viewBox="0 0 80 45" aria-hidden="true">' + ART[scene.id].thumb + '</svg></span>' +
+          '<span class="nm"><span class="scn-flags"><span class="scn-index">' + scene.key + '</span>' +
+          (live ? '<span class="tg air">ON AIR</span>' : next ? '<span class="tg nx">NEXT</span>' : '') +
+          '</span><b>' + esc(scene.name) + '</b><small>' + hint + '</small></span></button>' +
+          '<button type="button" class="scn-gear" data-do="scene-set" data-id="' + scene.id + '" title="Settings for this scene" aria-label="Settings for ' + esc(scene.name) + '">' + icon('gear') + '</button></div>' +
+          (scene.id === 'couple' ? coupleKeys() : scene.id === 'wall' ? wallBox() : scene.id === 'quiz' && isUp('quiz') ? quizBox() : '');
       }).join(''));
+      // Keep Enter on the same control when a new preview or note count redraws the list.
+      if (oldRow && !focused.isConnected) {
+        var control = focused.classList.contains('scn-gear') ? '.scn-gear' : '.scn-cue';
+        list.querySelector('[data-scene="' + oldRow.dataset.scene + '"] ' + control)?.focus({preventScroll:true});
+      }
+    }
+
+    // ---------- the box under a scene ----------
+    // A scene with steps opens a box while it is on air or lined up: what is showing, then its two keys, always in the same places.
+    function isUp(id) { return P.live === id || (!idle() && P.next === id); }
+    function sceneBox(head, line, back, next, foot, full) {
+      return '<div class="cq"><div><em>' + head + '</em><p' + (full ? ' title="' + esc(full) + '"' : '') + '>' + line + '</p></div>' +
+        '<div class="cq-row">' + back + next + '</div><div class="cq-foot">' + foot + '</div></div>';
+    }
+    function wallBox() {
+      if (!isUp('wall') || !S.wall) return '';
+      var c = counts(), m = waitingNotes()[0], id = ' data-id="' + (m ? esc(m.id) : '') + '"' + (m ? '' : ' disabled');
+      var said = !m ? '' : m.channel === 'pen' ? 'Handwritten note' : String(m.text || '').trim() || 'A photo';
+      var approval = !(S.wall.cfg && S.wall.cfg.moderation === false);
+      var foot = (m ? key('note-sel', 'Read in full', 'Open this note in the Note inspector', '', ' data-id="' + esc(m.id) + '"') : key('scene-set', icon('gear') + 'Wall settings', 'The look of the wall, approval and channels', '', ' data-id="wall"')) +
+        key('approve-all', S.armed === 'approve-all' ? 'Press again' : 'Approve all' + (c.waiting > 1 ? ' ' + c.waiting : ''), 'Put every waiting note on the wall', '', c.waiting ? '' : ' disabled');
+      return sceneBox(c.waiting ? plural(c.waiting, 'note waiting', 'notes waiting') + (m && m.selfie ? DOT + 'with a selfie' : '') : approval ? 'No notes waiting' : 'Approval is off',
+        m ? '<b>' + esc(m.name || 'A guest') + ':</b> ' + esc(said) : approval ? 'New notes from guests wait here for your approval.' : 'Notes go straight to the wall.',
+        key('note-del', m && S.armed === 'note:' + m.id ? 'Press again' : 'Remove', 'Take this note away', m && S.armed === 'note:' + m.id ? 'sure' : '', id),
+        key('note-ok', 'Approve' + icon('check'), 'Put this note on the wall (F9)', 'go', id), foot, said);
+    }
+    // The live quiz moves on with one key; the quiz guests play any time has its own steps.
+    function quizBox() {
+      var q = S.quiz;
+      if (!q) return '';
+      var st = q.status, n = (q.index || 0) + 1, name = 'Question ' + n + ' of ' + (q.total || 0), ask_ = (q.question && q.question.text) || '';
+      var check = (S.host && S.host.check) || {};
+      var ready = plural(q.total || 0, 'question', 'questions') + ' ready. ' + plural(q.players || 0, 'guest', 'guests') + (check.on ? ' can play' + (check.waiting ? ', ' + check.waiting + ' to check under Guests' : '') + '.' : ' signed in.');
+      var leaders = (q.leaderboard || []).slice(0, 3).map(function (row, i) { return (i + 1) + '. ' + row.name; }).join('   ') || 'Nobody has points yet.';
+      var head, line, full = '', back, next;
+      if (q.mode !== 'open') {
+        back = qKey('scores', 'Leaderboard', 'Show the leaderboard on the big screen', '', st !== 'reveal');
+        next = q.isLast ? qKey('end', 'Final results' + icon('next'), 'Show the final results', 'go') : qKey('next', 'Question ' + (n + 1) + icon('next'), 'Start the next question', 'go');
+        if (st === 'idle') { head = 'Not started'; line = ready; next = qKey('lobby', 'Open the lobby' + icon('next'), 'Tells the guests that the quiz is about to start', 'go'); }
+        else if (st === 'lobby') { head = 'The lobby is open'; line = ready; next = qKey('start', 'Question 1' + icon('next'), 'Start the first question', 'go'); }
+        else if (st === 'ready' || st === 'open') { head = name + DOT + count(q.answered) + ' of ' + count(q.players) + ' answered'; line = esc(ask_); full = ask_; next = qKey('reveal', 'Show the answer' + icon('next'), 'Stops the clock and shows the answer', 'go'); }
+        else if (st === 'reveal') { head = name + DOT + count(q.correctCount) + ' of ' + count(q.answered) + ' right'; full = (q.question && q.question.options[q.correct]) || ''; line = 'The answer is showing: <b>' + esc(full) + '</b>'; }
+        else if (st === 'scores') { head = 'The leaderboard is showing'; line = esc(leaders); }
+        else { head = 'Final results'; line = esc(leaders); next = qKey('end', 'Finished', 'The quiz is over', '', true); }
+      } else if (st === 'show') {
+        head = 'Results show' + DOT + 'step ' + (((q.show || {}).step || 0) + 1) + ' of ' + (((q.show || {}).last || 0) + 1);
+        line = 'On the screen: ' + esc(showLabel(q.show || {})) + '.';
+        back = qKey('show-back', icon('previous') + 'Back', 'Back one step');
+        next = qKey('show-next', 'Next' + icon('next'), 'The next step of the results show', 'go');
+      } else {
+        head = quizLine(q).title; line = st === 'play' ? count(q.playing) + ' started, ' + count(q.finished) + ' finished.' : ready;
+        back = st === 'play' ? qKey('close', 'Close answers', 'Stop taking answers') : qKey('open', 'Open again', 'Open the quiz to guests again', '', st !== 'closed');
+        next = st === 'idle' ? qKey('open', 'Open the quiz' + icon('next'), 'Open the quiz to guests', 'go') : qKey('show', 'Results show' + icon('next'), 'Start the results show', 'go');
+      }
+      return sceneBox(head, line, back, next, key('scene-set', icon('edit') + 'Edit questions', 'Questions, prizes and quiz settings', '', ' data-id="quiz"') +
+        (st === 'show' ? qKey('show-exit', 'End the show', 'The results leave the big screen') : qKey('reset', 'Start again', 'Deletes all answers and goes back to the start', '', st === 'idle')), full);
+    }
+
+    // ---------- the questions for the couple ----------
+    // Its keys sit under its scene while that scene is on air or lined up.
+    function round() {
+      var c = coupleOf(S.wall), list = c.questions, n = list.length, step = Math.min(P.step, n);
+      return { list: list, n: n, step: step, match: c.match, lit: c.match ? P.lit.filter(function (i) { return i <= n; }) : [], up: isUp('couple') };
+    }
+    function coupleKey(act, label, title, cls, off) {
+      var armed = S.armed === 'couple:' + act;
+      return '<button type="button" class="k' + (cls ? ' ' + cls : '') + (armed ? ' sure' : '') + '" data-do="couple" data-act="' + act + '" title="' + esc(title) + '"' + (off ? ' disabled' : '') + '>' +
+        (armed ? 'Press again' : label) + '</button>';
+    }
+    function coupleKeys() {
+      var r = round();
+      if (!r.up || !S.wall) return '';
+      if (!r.n) return '<div class="cq"><p>There are no questions yet.</p>' + key('couple-set', 'Write the questions', 'The title and the questions', 'go') + '</div>';
+      var lit = r.lit.indexOf(r.step) >= 0;
+      return '<div class="cq"><div><em>' + (r.step ? 'Question ' + r.step + ' of ' + r.n : 'Title card') + (r.match ? DOT + r.lit.length + ' matched' : '') + '</em>' +
+        '<p' + (r.step ? ' title="' + esc(r.list[r.step - 1]) + '"' : '') + '>' + (r.step ? esc(r.list[r.step - 1]) : 'Press Next to show question 1.') + '</p></div>' +
+        '<div class="cq-row">' + coupleKey('back', icon('previous') + 'Back', 'The question before (Left arrow)', '', !r.step) +
+          coupleKey('next', 'Next' + icon('next'), 'The next question (Right arrow)', 'go', r.step >= r.n) + '</div>' +
+        (r.match ? coupleKey('match', lit ? icon('check') + 'Ring ' + r.step + ' is lit' : icon('rings') + 'Answers match', lit ? 'Press to put this ring out (M)' : 'Light the ring for this question (M)', lit ? 'lit' : '', !r.step) : '') +
+        '<div class="cq-foot">' + key('couple-set', icon('edit') + 'Edit questions', 'Change, add or remove questions') +
+          coupleKey('restart', 'Start again', 'Back to the title card', '', !r.step && !r.lit.length) + '</div></div>';
+    }
+    function coupleItems() {
+      var r = round(), lit = r.lit.indexOf(r.step) >= 0;
+      var item = function (act, label, kb, off, tick) { return ['couple', label, kb, !!tick, !r.up || off, ' data-act="' + act + '"']; };
+      return [item('next', 'Next question', 'Right arrow', r.step >= r.n), item('back', 'Previous question', 'Left arrow', !r.step)].concat(r.match ? [item('match', 'Answers match', 'M', !r.step, lit)] : []);
+    }
+    // A round left from a rehearsal hours ago is cleared, so the scene opens on its title card.
+    function dropOldRound() {
+      if ((!P.step && !P.lit.length) || Date.now() - P.stepAt < 3 * 3600000) return false;
+      P.step = 0;
+      P.lit = [];
+      return true;
+    }
+    function coupleAction(what, sure) {
+      var r = round(), now = Date.now();
+      if (what === 'next' || what === 'back') {
+        var to = clamp(r.step + (what === 'next' ? 1 : -1), 0, r.n);
+        if (to === r.step || now - stepped < 350) return;
+        stepped = now;
+        P.step = to;
+        if (!r.match) P.lit = [];
+      } else if (what === 'match') {
+        if (!r.step || !r.match) return;
+        P.lit = r.lit.indexOf(r.step) >= 0 ? r.lit.filter(function (i) { return i !== r.step; }) : r.lit.concat(r.step);
+      } else if (what === 'restart') {
+        if (!sure && !arm('couple:restart')) return;
+        P.step = 0;
+        P.lit = [];
+      } else return;
+      P.stepAt = now;
+      commit();
+    }
+    // The title from the settings is also the scene's name everywhere in the room.
+    function nameCouple() {
+      var scene = sceneOf('couple'), name = coupleOf(S.wall).name;
+      if (scene.name === name) return;
+      scene.name = name;
+      paintProgram();
+    }
+    function openCouple() {
+      if (!S.wall || !S.wall.project) return toast('Wait for the wall to connect, then open the questions.', true);
+      var old = byId('couple-dialog');
+      if (old && old.open) return;
+      if (old) old.remove();
+      var projectId = S.wall.project.id;
+      var saved = (S.wall.cfg && S.wall.cfg.couple) || {};
+      var arrow = function (d) { return '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+      var box = document.createElement('dialog');
+      box.id = 'couple-dialog';
+      box.setAttribute('aria-labelledby', 'couple-h');
+      box.innerHTML = '<form><h3 id="couple-h">Questions for the couple</h3><p>The big screen shows them one at a time. Someone reads the question out, the couple answer, and you press Next. Press Enter in a box to start a new line on the screen.</p>' +
+        '<label class="wide"><span>Title</span><input class="fld" data-title type="text" maxlength="60" placeholder="Questions for the couple" autocomplete="off"></label>' +
+        '<div class="cd-list"></div><button type="button" class="k cd-add" data-add>' + icon('plus') + 'Add a question</button>' +
+        '<label class="cd-tick"><input type="checkbox" data-match><span><b>Count matching answers</b>Adds the button “Answers match”, which lights one silver ring on the screen each time the couple give the same answer.</span></label>' +
+        '<footer><span class="note" role="status"></span><button type="button" class="k" data-cancel>Cancel</button><button type="submit" class="k go">Save</button></footer></form>';
+      var title = box.querySelector('[data-title]'), rows = box.querySelector('.cd-list'), more = box.querySelector('[data-add]'), match = box.querySelector('[data-match]');
+      var note = box.querySelector('.note'), send = box.querySelector('[type=submit]');
+      var boxes = function () { return Array.prototype.slice.call(rows.querySelectorAll('textarea')); };
+      var addRow = function (text) {
+        var row = document.createElement('div');
+        row.className = 'cd-q';
+        row.innerHTML = '<span class="num"></span><textarea class="fld" rows="2" maxlength="300" placeholder="Write the question here"></textarea><span class="cd-tools">' +
+          '<button type="button" class="k" data-move="-1" title="Move up" aria-label="Move up">' + arrow('m4 9.5 4-4 4 4') + '</button>' +
+          '<button type="button" class="k" data-move="1" title="Move down" aria-label="Move down">' + arrow('m4 6.5 4 4 4-4') + '</button>' +
+          '<button type="button" class="k" data-drop title="Remove this question" aria-label="Remove this question">' + icon('close') + '</button></span>';
+        row.querySelector('textarea').value = text || '';
+        rows.appendChild(row);
+        return row;
+      };
+      var count = function () {
+        var list = Array.prototype.slice.call(rows.children);
+        list.forEach(function (row, i) {
+          row.querySelector('.num').textContent = i + 1;
+          row.querySelector('textarea').setAttribute('aria-label', 'Question ' + (i + 1));
+          row.querySelector('[data-move="-1"]').disabled = !i;
+          row.querySelector('[data-move="1"]').disabled = i === list.length - 1;
+        });
+        more.disabled = list.length >= COUPLE_MAX;
+        more.title = more.disabled ? COUPLE_MAX + ' questions is the most' : '';
+      };
+      title.value = saved.title || '';
+      match.checked = saved.match === true;
+      coupleOf(S.wall).questions.forEach(addRow);
+      if (!rows.children.length) addRow('');
+      count();
+      more.addEventListener('click', function () {
+        var row = addRow('');
+        count();
+        row.scrollIntoView({ block: 'nearest' });
+        row.querySelector('textarea').focus();
+      });
+      rows.addEventListener('click', function (ev) {
+        var button = ev.target.closest('button'), row = button && button.closest('.cd-q');
+        if (!row) return;
+        if (button.hasAttribute('data-drop')) {
+          var near = row.nextElementSibling || row.previousElementSibling;
+          row.remove();
+          if (near) near.querySelector('[data-drop]').focus();
+          else more.focus();
+        } else {
+          var up = button.getAttribute('data-move') === '-1', other = up ? row.previousElementSibling : row.nextElementSibling;
+          if (!other) return;
+          rows.insertBefore(up ? row : other, up ? other : row);
+          button.focus();
+        }
+        count();
+      });
+      box.querySelector('[data-cancel]').addEventListener('click', function () { box.close(); });
+      box.addEventListener('close', function () { box.remove(); });
+      box.querySelector('form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (send.disabled) return;
+        send.disabled = true;
+        note.className = 'note';
+        note.textContent = 'Saving';
+        var couple = { title: title.value.trim(), match: match.checked, questions: boxes().map(function (el) { return el.value.trim(); }).filter(Boolean) };
+        api('./api/scan-board', { projectId: projectId, patch: { couple: couple } }).then(function (state) {
+          epoch += 1;
+          S.wall = state;
+          say({ type: 'info' });
+          box.close();
+          paintAll();
+          toast('The questions are saved.');
+        }, function (err) {
+          send.disabled = false;
+          note.className = 'note bad';
+          note.textContent = err.message;
+        });
+      });
+      document.body.appendChild(box);
+      box.showModal();
     }
     function paintRail() {
       var none = idle();
@@ -872,6 +1488,12 @@
       var selfie = safeSrc(m.selfie);
       return '<span class="mono">' + (selfie ? '<img alt="" loading="lazy" decoding="async" src="' + esc(selfie) + '">' : esc(initials(m.name || 'A guest'))) + '</span>';
     }
+    // A note from somebody who is not matched to an invitation: the host sees it before approving.
+    function stranger(m) {
+      var name = String(m.name || '').toLowerCase();
+      var hit = ((S.host && S.host.guestList) || []).filter(function (g) { return String(g.name).toLowerCase() === name; })[0];
+      return hit && hit.play === false ? DOT + 'not matched to an invitation' : '';
+    }
     function noteBody(m) {
       if (m.channel !== 'pen') return '<p>' + esc(m.text || '') + '</p>';
       var ink = safeSrc(m.inkImg);
@@ -879,9 +1501,17 @@
       return ink ? '<div class="ink"><img alt="Handwritten note" loading="lazy" decoding="async" src="' + esc(ink) + '"></div>'
         : drawn ? '<div class="ink">' + drawn + '</div>' : '<p>Handwritten note</p>';
     }
+    function spotlightButton(m) {
+      if (m.status !== 'live' || !S.wall || !S.wall.cfg) return '';
+      var active = S.wall.cfg.featuredNoteId === m.id;
+      return '<button type="button" class="k go" data-do="' + (active ? 'rotate' : 'show-note') +
+        '" data-id="' + esc(m.id) + '" title="' + (active ? 'Let the notes take turns again' : 'Put this note on the big screen and hold it there') +
+        '">' + (active ? 'Resume' : 'Show now') + '</button>';
+    }
     function noteKeys(m, hot) {
       var armed = S.armed === 'note:' + m.id;
       return (isWaiting(m) ? '<button type="button" class="k go" data-do="note-ok" data-id="' + esc(m.id) + '" title="Put this note on the wall">' + icon('check') + 'Approve' + (hot ? '<kbd>F9</kbd>' : '') + '</button>' : '') +
+        spotlightButton(m) +
         '<button type="button" class="k' + (armed ? ' sure' : '') + '" data-do="note-del" data-id="' + esc(m.id) + '" title="Remove this note for good">' + (armed ? 'Press again to remove' : icon('remove') + 'Remove') + '</button>';
     }
     function paintNotes() {
@@ -895,7 +1525,7 @@
       byId('n-hero').className = 'hero' + (first ? ' is-next' : '');
       put('n-hero', first
         ? avatar(first) + '<div class="sgd-text"><div class="kicker">Up next' + DOT + c.waiting + ' waiting</div><div class="who2">' + esc(first.name || 'A guest') + '</div>' +
-          '<div class="role">' + esc(CHANNELS[first.channel] || 'Note') + DOT + esc(clock(first.ts)) + '</div>' + noteBody(first) +
+          '<div class="role">' + esc(CHANNELS[first.channel] || 'Note') + DOT + esc(clock(first.ts)) + stranger(first) + '</div>' + noteBody(first) +
           '<div class="dots">' + waiting.slice(0, 24).map(function (m, i) { return '<i' + (i ? '' : ' class="up"') + '></i>'; }).join('') + '</div></div>' +
           '<div class="split2">' + noteKeys(first, true) + '</div>'
         : '<span class="mono">' + icon('check') + '</span><div class="sgd-text"><div class="kicker">' + (S.wall ? 'All clear' : 'Loading') + '</div>' +
@@ -919,7 +1549,7 @@
           '<button type="button" class="k sq" data-do="note-sel" data-id="' + id + '" title="' + esc(CHANNELS[m.channel] || 'Note') + '" tabindex="-1">' + icon(chanIcon(m)) + '</button>' +
           '<button type="button" class="k nmb" data-do="note-sel" data-id="' + id + '" title="Read this note in the Note inspector"><span class="st">' + (w ? '○' : '●') + '</span>' +
           '<span class="n">' + esc(m.name || 'A guest') + '</span><span class="t">' + esc(m.channel === 'pen' ? 'Handwritten note' : String(m.text || '').slice(0, 140)) + '</span></button>' +
-          (w ? sq('note-ok', 'check', 'Approve: put this note on the wall', ' data-id="' + id + '"') : '') +
+          (w ? sq('note-ok', 'check', 'Approve: put this note on the wall', ' data-id="' + id + '"') : spotlightButton(m)) +
           sq('note-del', 'remove', armed ? 'Press again to remove' : 'Remove this note', ' data-id="' + id + '"', armed ? 'sure' : '') + '</div>';
       });
       if (!list.length) rows = '<p class="fnote">' + (!S.wall ? 'Loading the notes' : S.filter === 'waiting' ? 'No notes are waiting for approval.' : 'No notes yet. They appear here as guests send them.') + '</p>';
@@ -955,6 +1585,12 @@
         epoch += 1;
         S.wall = state;
         if (action === 'delete' && S.sel === String(id)) S.sel = '';
+        if (action === 'show-note') {
+          S.sel = String(id);
+          if (P.live !== 'wall') { P.next = 'wall'; take(0); }
+          toast('This note stays on the big screen. Press Resume to let the notes take turns again.');
+        }
+        if (action === 'rotate') toast('The notes take turns again.');
         if (action === 'approve-all') toast('All waiting notes are on the wall.');
       }, function (err) { toast(err.message, true); }).then(function () { S.busy = false; paintAll(); });
     }
@@ -975,7 +1611,7 @@
     }
     function quizLine(q) {
       if (!q) return { title: 'Loading the quiz', sub: '' };
-      if (q.mode !== 'open') return { title: 'Live quiz: ' + q.status, sub: 'A live quiz is run question by question from the quiz page.' };
+      if (q.mode !== 'open') return { title: 'Live quiz: ' + quizShort(q).toLowerCase(), sub: 'Everyone answers the same question together. Move on with the green key.' };
       if (q.status === 'play') return { title: 'The quiz is open', sub: 'Guests play on their phones, each at their own pace. Nobody sees answers or scores until you start the results show.' };
       if (q.status === 'closed') return { title: 'The quiz is closed', sub: 'No more answers come in. Start the results show when the room is ready, or open the quiz again.' };
       if (q.status === 'show') {
@@ -1025,7 +1661,7 @@
       var line = quizLine(q);
       var rows = '<p class="fnote"><b>' + esc(line.title) + '</b>' + (line.sub ? '<br>' + esc(line.sub) : '') + '</p>';
       if (!q) { put('q-list', rows); return; }
-      if (!open) rows += '<div class="frow step">' + key('view', 'Run it from the quiz page', 'A live quiz is run question by question', 'go', ' data-view="design:quiz"') + '</div>';
+      if (!open) rows += '<div class="cq-in">' + quizBox() + '</div>';
       if (inShow) {
         rows += '<div class="frow step">' + qKey('show-back', icon('previous') + 'Back', 'Back one step') + qKey('show-next', 'Next step' + icon('next'), 'The next step of the results show', 'go') +
           qKey('show-auto', show.auto ? 'Auto: on' : 'Auto: off', 'Move through the steps by itself', show.auto ? 'on' : '') + qKey('show-exit', 'End', 'End the results show') + '</div>';
@@ -1034,7 +1670,7 @@
       rows += '<div class="fhead">Right now</div>' + statRow('audience', 'Signed in', count(q.players));
       if (open) rows += statRow('play', 'Started', count(q.playing)) + statRow('check', 'Finished', count(q.finished)) + statRow('text', 'Answers', count(q.answers));
       rows += statRow('help', 'Questions', count(q.total));
-      if (h && h.sample) rows += '<p class="fnote warn">These are the sample questions. Put in the real ones under Questions before the event.</p>';
+      if (h && h.gameId && q.total) rows += '<p class="fnote">' + esc(h.title) + ' · Edit the answer key under Questions.</p>';
       var broken = h && Array.isArray(h.problems) ? h.problems.filter(Boolean).length : 0;
       if (broken) rows += '<p class="fnote warn">' + plural(broken, 'question needs', 'questions need') + ' fixing under Questions before the quiz can open.</p>';
       var board = (h && h.leaderboard) || [];
@@ -1047,7 +1683,7 @@
     }
     function quizAction(action, sure) {
       if (S.busy) return;
-      if ((action === 'close' || action === 'show-exit') && !sure && !arm('q:' + action)) return;
+      if ((action === 'close' || action === 'show-exit' || action === 'reset') && !sure && !arm('q:' + action)) return;
       S.busy = true;
       var body = { action: action };
       if (S.quiz && S.quiz.show) body.from = S.quiz.show.step;
@@ -1069,10 +1705,17 @@
       var all = (S.host && S.host.guestList) || [];
       var find = S.search.trim().toLowerCase();
       var list = all.slice().sort(function (a, b) { return new Date(b.at).getTime() - new Date(a.at).getTime(); });
-      if (find) list = list.filter(function (g) { return (String(g.name) + ' ' + String(g.phone || '')).toLowerCase().indexOf(find) >= 0; });
-      text('g-count', !S.host ? 'Loading' : find ? list.length + ' found of ' + all.length : plural(all.length, 'guest', 'guests') + ' signed in');
+      if (find) list = list.filter(function (g) { return (String(g.name) + ' ' + String(g.phone || '') + ' ' + String(g.inv || '') + ' ' + String(g.asked || '')).toLowerCase().indexOf(find) >= 0; });
+      // Guests who are not matched to an invitation cannot play the quiz yet. They come first, each with a key to let them in.
+      var out = all.filter(function (g) { return g.play === false; }).length;
+      if (out) list = list.filter(function (g) { return g.play === false; }).concat(list.filter(function (g) { return g.play !== false; }));
+      text('g-count', !S.host ? 'Loading' : find ? list.length + ' found of ' + all.length : plural(all.length, 'guest', 'guests') + ' signed in' + (out ? DOT + out + ' to check' : ''));
       put('g-list', list.length ? list.slice(0, 200).map(function (g) {
-        return '<div class="frow"><span class="k sq ini">' + esc(initials(g.name)) + '</span><span class="k nmb sel-text"><span class="n">' + esc(g.name) + '</span><span class="t">' + esc(g.phone || '') + '</span></span>' +
+        var wait = g.play === false, from = g.by === 'host' ? 'let in by you' : g.inv && g.inv.toLowerCase() !== String(g.name).toLowerCase() ? 'invitation: ' + g.inv : '';
+        var more = wait ? (g.by === 'no' ? 'kept out of the quiz' : g.asked ? 'card: ' + g.asked : 'not matched to an invitation') : [from, g.phone].filter(Boolean).join(DOT);
+        return '<div class="frow"><span class="k sq ini">' + esc(initials(g.name)) + '</span><span class="k nmb sel-text" title="' + esc(g.name + (more ? DOT + more : '')) + '"><span class="n">' + esc(g.name) + '</span><span class="t">' + esc(more) + '</span></span>' +
+          (wait ? '<button type="button" class="k go" data-do="let-in" data-id="' + esc(g.id) + '" title="Let ' + esc(g.name) + ' play the quiz">Let in</button>'
+            : g.by === 'host' || g.by === 'card' ? '<button type="button" class="k" data-do="keep-out" data-id="' + esc(g.id) + '" title="Keep ' + esc(g.name) + ' out of the quiz. Messages stay open">Keep out</button>' : '') +
           '<span class="k val num">' + esc(clock(g.at)) + '</span></div>';
       }).join('') + (list.length > 200 ? '<p class="fnote">Showing 200. Type a name to find a guest, or use Export for the full list.</p>' : '')
         : '<p class="fnote">' + (!S.host ? 'Loading the guest list' : find ? 'No guest matches that.' : 'Nobody has signed in yet.') + '</p>');
@@ -1093,9 +1736,10 @@
     function paintLinks() {
       put('l-list', linkRows().map(function (row, i) {
         return key('link', esc(row[0]) + '…', row[1], '', ' data-link="' + i + '"');
-      }).join(''));
+      }).join('') + (REHEARSAL ? '' : key('laptop', 'Other laptop…', 'Let the other laptop run the wall too') + key('resolume', 'Resolume…', 'Show the wall as a clip in Resolume Arena')));
     }
-    function outputOpen() {
+    function outputOpen() { return shared.screens.length > 0 || outputHere(); }
+    function outputHere() {
       if (Date.now() - S.outSeen < 5000) return true;
       try { return !bus && !!outWin && !outWin.closed; } catch (err) { return false; }
     }
@@ -1104,7 +1748,7 @@
       var project = (S.wall && S.wall.project && S.wall.project.name) || '';
       var design = S.view.indexOf('design:') === 0;
       var open = outputOpen();
-      text('names', info.names || project || 'Control Room');
+      text('names', (REHEARSAL ? 'Rehearsal' + DOT : '') + (info.names || project || 'Control Room'));
       put('modes', segBtn('design:wall', 'edit', 'Design', design) + segBtn('show', 'playback', 'Show', S.view === 'show') +
         (design ? segBtn('design:wall', '', 'Wall settings', S.view === 'design:wall') + segBtn('design:quiz', '', 'Quiz questions', S.view === 'design:quiz') : ''));
       put('channel', '<button type="button" class="seg-btn' + (S.liveView ? ' on' : '') + '" data-do="live" data-on="1" title="The two monitors show the real pages, moving"><span>Live</span></button>' +
@@ -1127,7 +1771,7 @@
       byId('pgm-frame').classList.toggle('air', open);
       byId('m-out').classList.toggle('on', open);
       byId('m-net').classList.toggle('on', S.connected === true);
-      byId('r-out').title = open ? 'The output window is open' : 'The output window is closed';
+      byId('r-out').title = open ? 'The output is open' + (shared.screens.length ? ': ' + screenNames().join(', ') : '') : 'The output window is closed';
       byId('r-net').title = S.connected ? 'Connected to the wall' : 'Not connected to the wall';
     }
     function cell(label, value, extra) {
@@ -1141,18 +1785,20 @@
       var project = (S.wall && S.wall.project && S.wall.project.name) || '';
       var share = c.all ? Math.round(c.live / c.all * 100) : 0;
       text('stat', 'Scene' + DOT + (live ? live.name : '') + DOT + (open ? 'output window open' : 'output window closed'));
-      text('kick', (project || 'Message wall') + DOT + (S.online ? 'online' : 'this computer'));
+      text('kick', (project || 'Message wall') + DOT + (REHEARSAL ? 'only a rehearsal' : S.online ? 'online' : 'this computer'));
       put('sb-cells',
         '<span class="c"><i class="dot' + (S.connected === false ? ' off' : '') + '"></i><span class="v">' + (S.connected === null ? 'Connecting' : S.connected ? 'Connected' : 'Reconnecting') + '</span></span>' +
         cell('On the wall', c.live + ' of ' + c.all, '<span class="pbar"><i style="--p:' + share + '%"></i></span>') +
         cell('Waiting', c.waiting) +
         cell('Guests', q ? count(q.players) : 0) +
         cell('Quiz', esc(q ? quizShort(q).toLowerCase() : 'loading')) +
-        cell('Output', open ? 'open' : 'closed') + cell('Guest screen', guestOpen() ? 'open' : 'closed'));
+        cell('Output', open ? 'open' + (shared.screens.length ? DOT + screenNames().join(', ') : '') : 'closed') + cell('Guest screen', guestOpen() ? 'open' : 'closed'));
       put('sb-links', '<a href="' + esc(DIR + (S.online ? '?host=1' : '')) + '" target="wall-host" title="The wall settings in a tab of their own">Classic host page</a>' +
         (S.online ? DOT + '<a href="?signout=1">Sign out</a>' : ''));
     }
     function paintAll() {
+      nameCouple();
+      layoutFrames();
       paintTop();
       paintScenes();
       paintFader();
@@ -1178,16 +1824,26 @@
     function setView(view) {
       if (view !== 'show' && !VIEW_NAMES[view]) return;
       closeFloat();
+      if (phone && view === 'ws:guest') {
+        S.max = '';
+        setView('show');
+        phone.show();
+        return;
+      }
       var frame = byId('embed-frame');
       var url = viewUrl(view);
       S.view = view;
+      phone?.sync(!S.max && S.view === 'show');
       byId('embed').hidden = !url;
       byId('host').classList.toggle('other', view.indexOf('ws:') === 0);
       if (url) {
         text('embed-title', VIEW_NAMES[view]);
         text('embed-url', view.indexOf('design:') === 0 ? 'What you change here is saved by this page and reaches the screens by itself.' : 'The page as guests or the big screen see it.');
         byId('embed-box').className = 'embed-box' + (view === 'ws:guest' ? ' phone' : '');
-        if (embedUrl !== url) { embedUrl = url; frame.src = url; }
+        if (embedUrl !== url) {
+          embedUrl = url;
+          frame.src = url;
+        }
         embedView = view;
       } else if (embedView.indexOf('ws:') === 0) {
         // A screen page left running would only use up the computer. A settings page is kept, with what was typed in it.
@@ -1257,11 +1913,13 @@
       var keys = [['take', 'Take', 'Enter', false, none], ['cut', 'Cut', 'Shift + Enter', false, none]];
       var reset = ['-', ['layout-reset', 'Reset the windows']];
       if (kind === 'file') {
-        return [V('design:wall', 'Wall settings…'), V('design:quiz', 'Quiz questions…'), '-', ['x-notes', 'Export notes'], ['x-guests', 'Export guest list'],
-          ['x-quiz', 'Export quiz results'], ['x-book', 'Keepsake book…'], '-', ['guest', 'Guest link and code…']].concat(S.online ? ['-', ['signout', 'Sign out']] : []);
+        return [V('design:wall', 'Wall settings…'), V('design:quiz', 'Quiz questions…')].concat(REHEARSAL ? [] : [['invites', 'Invitations: who can play…']], ['-', ['x-notes', 'Export notes'], ['x-guests', 'Export guest list'],
+          ['x-quiz', 'Export quiz results'], ['x-book', 'Keepsake book…'], '-', ['guest', 'Guest link and code…']], REHEARSAL ? [] : ['-', ['ev-save', 'Save this event as a file…'], ['ev-load', 'Load an event file…']],
+          S.online ? ['-', ['signout', 'Sign out']] : []);
       }
       if (kind === 'show') {
-        return sceneItems().concat(['-'], keys, ['-', ['line-black', 'Line up Blackout', '', false, P.live === 'black' || P.next === 'black'], ['mix-reset', 'Put the fader back', '', false, !P.mix]]);
+        return sceneItems().concat(['-'], keys, ['-', esc(sceneOf('couple').name)], coupleItems(), [['couple', 'Start again…', '', false, !round().up || (!round().step && !round().lit.length), ' data-act="restart"'],
+          ['couple-set', 'Edit the questions…'], '-', ['line-black', 'Line up Blackout', '', false, P.live === 'black' || P.next === 'black'], ['mix-reset', 'Put the fader back', '', false, !P.mix]]);
       }
       if (kind === 'notes') {
         return [['approve-next', 'Approve the next note', 'F9', false, !c.waiting], ['approve-all', 'Approve all waiting…', '', false, !c.waiting], '-',
@@ -1275,13 +1933,14 @@
       }
       if (kind === 'output') {
         return [['output', 'Open the output window'], ['guest-win', 'Open the guest screen'], '-', ['open-live', 'Open the scene on air in a new tab'], ['open-next', 'Open the next scene in a new tab', '', false, none], '-',
-          ['live', 'Moving previews', '', S.liveView, false, live], '-', ['link', 'Wall display on its own…', '', false, false, ' data-link="1"'], ['link', 'Quiz screen on its own…', '', false, false, ' data-link="2"']];
+          ['live', 'Moving previews', '', S.liveView, false, live], '-', ['link', 'Wall display on its own…', '', false, false, ' data-link="1"'], ['link', 'Quiz screen on its own…', '', false, false, ' data-link="2"']]
+          .concat(REHEARSAL ? [] : ['-', ['round', 'Open the page for the round screens'], ['laptop', 'On the other laptop…'], ['resolume', 'Into Resolume Arena…']]);
       }
       if (kind === 'export') {
         return [['x-notes', 'Notes, as a spreadsheet file'], ['x-guests', 'Guest list, names and phones'], ['x-quiz', 'Quiz results, the full leaderboard'], '-', ['x-book', 'Keepsake book, to print or save as PDF']];
       }
       if (kind === 'keys') {
-        return sceneItems().concat(['-'], keys, ['-', ['approve-next', 'Approve the next note', 'F9', false, !c.waiting], ['full', 'Full screen', 'F11'], ['none', 'Close a menu', 'Esc', false, true]]);
+        return sceneItems().concat(['-'], keys, ['-', esc(sceneOf('couple').name)], coupleItems(), ['-', ['approve-next', 'Approve the next note', 'F9', false, !c.waiting], ['full', 'Full screen', 'F11'], ['none', 'Close a menu', 'Esc', false, true]]);
       }
       if (kind === 'view') {
         return [V('show', 'Control desk'), V('design:wall', 'Wall settings'), V('design:quiz', 'Quiz questions'), '-', V('ws:guest', 'Guest app'), V('ws:led', 'Wall display'), V('ws:quiz', 'Quiz screen'), '-',
@@ -1320,7 +1979,7 @@
       var local = /^https?:..(localhost|127[.]|.::1.)/i.test(url);
       floatEl('pop', 'pop:guest', anchor, '<h3>Guests join here</h3><p>One code for the sign-in, the notes and the quiz. It is also on the Welcome scene.</p>' +
         '<div class="qr"><img alt="QR code for guests" src="' + esc(qrSrc(url)) + '"></div><span class="url">' + esc(url) + '</span>' +
-        (local ? '<p>This is a computer-only address. Use Phone QR in the simulator for an online guest link.</p>' : '<p>Scan with Camera or Google Lens, then tap the link.</p>') + linkKeys(url, 'Open the guest page'));
+        (local ? '<p>This address only works on this computer, because it is not on a network. Connect it to the event Wi-Fi or router, then look here again.</p>' : '<p>Scan with Camera or Google Lens, then tap the link.</p>') + linkKeys(url, 'Open the guest page'));
     }
     function popLink(anchor, index) {
       var row = linkRows()[index];
@@ -1328,6 +1987,41 @@
       var id = 'pop:link:' + index;
       if (popKind === id) { closeFloat(); return; }
       floatEl('pop', id, anchor, '<h3>' + esc(row[0]) + '</h3><p>' + esc(row[1]) + '</p><span class="url">' + esc(row[2]) + '</span>' + linkKeys(row[2], 'Open'));
+    }
+    // The private link that lets the other laptop run the wall. Only the main computer can show it.
+    function popLaptop(anchor, action) {
+      var id = 'pop:laptop';
+      if (popKind === id && !action) { closeFloat(); return; }
+      var head = '<h3>On the other laptop</h3>';
+      if (S.online) {
+        var room = location.origin + DIR + 'studio.html';
+        floatEl('pop', id, anchor, head + '<p>Open this address there, in Chrome or Edge, and sign in with the same username and password. Both computers then run the same programme, and each can have its own output window.</p>' +
+          '<span class="url">' + esc(room) + '</span><div class="row">' + key('copy', icon('duplicate') + 'Copy the address', '', 'go', ' data-copy="' + esc(room) + '"') + '</div>' +
+          '<p class="after">Any internet connection will do. If one computer stops, carry on with the other.</p>');
+        return;
+      }
+      var el = floatEl('pop', id, anchor, head + '<p>Getting the link</p>');
+      api('./api/control-link', action ? { action: action } : undefined).then(function (a) {
+        var url = a.links[0];
+        return url ? '<p>Put it on the same network as this computer and open this link there, in Chrome or Edge. It can then run this control room and its own output, and both computers stay in step.</p>' +
+          '<span class="url">' + esc(url) + '</span><div class="row">' + key('copy', icon('duplicate') + 'Copy the link', '', 'go', ' data-copy="' + esc(url) + '"') + key('laptop-new', 'Make a new link') + '</div>' +
+          '<p class="after">Keep it to yourselves: whoever opens it can run the wall.</p>'
+          : '<p>This computer is not on a network yet. Connect it to the same router or Wi-Fi as the laptop, then open this again.</p>';
+      }, function (err) {
+        return '<p>' + (err.status === 403 ? 'This is the other laptop. The link is shown on the main computer only.' : 'The link did not come. Try again.') + '</p>';
+      }).then(function (html) {
+        if (popKind !== id) return;
+        el.innerHTML = head + html;
+        place(el, anchor);
+      });
+    }
+    function popResolume(anchor) {
+      var id = 'pop:resolume';
+      if (popKind === id) { closeFloat(); return; }
+      var on = shared.screens.indexOf('obs') >= 0;
+      floatEl('pop', id, anchor, '<h3>Into Resolume Arena</h3><p>1. On the computer with Arena, double-click <b>Start ' + (S.online ? 'ONLINE ' : '') + 'Event Wall for Resolume</b> in the wall folder. It opens OBS in the background.</p>' +
+        '<p>2. In Arena open Sources, then NDI. <b>Event Wall</b> is the wide picture. <b>Event Wall Round</b> is for the two round side screens, with a see-through background.</p><p>3. Drag one onto a clip. The clip shows whatever is on air here.</p>' +
+        '<p class="after"><i class="dot' + (on ? '' : ' off') + '"></i> ' + (on ? 'OBS is showing the wall now.' : 'OBS is not showing the wall at the moment.') + '</p>');
     }
     // A question before something that cannot be taken back from a menu.
     function ask(anchor, title, body, label, fn) {
@@ -1339,7 +2033,7 @@
       var existing = null;
       try { if (outWin && !outWin.closed) existing = outWin; } catch (err) {}
       if (!existing && Date.now() - S.outSeen < 5000) {
-        try { existing = window.open('', 'studio-output'); } catch (err) {}
+        try { existing = window.open('', OUTPUT_NAME); } catch (err) {}
         // An output page opened by hand has no window name: the line above then made an empty window.
         try {
           if (existing && existing.location.href === 'about:blank') {
@@ -1355,7 +2049,9 @@
         toast('The output window is already open. Click it for full screen.');
         return;
       }
-      outWin = window.open(withPin(DIR + 'studio.html?out=1'), 'studio-output', 'popup=yes,width=1280,height=720,left=120,top=80');
+      try {
+        outWin = window.open(withPin(DIR + 'studio.html?out=1'), OUTPUT_NAME, 'popup=yes,width=1280,height=720,left=120,top=80');
+      } catch (err) { outWin = null; }
       if (!outWin) { toast('The browser blocked the output window. Allow pop-ups for this page, then press Output again.', true); return; }
       try { outWin.focus(); } catch (err) {}
       toast('Output window opened. Drag it to the big screen, then click it for full screen.');
@@ -1417,11 +2113,202 @@
         then(view);
       }, function (err) { toast(err.message, true); });
     }
+    function guestAct(action, id) {
+      api('./api/quiz/host', { action: action, id: id }).then(function (view) {
+        epoch += 1;
+        S.host = S.quiz = view;
+        S.hostAt = Date.now();
+        paintAll();
+        var g = (view.guestList || []).filter(function (one) { return one.id === id; })[0];
+        toast((g ? g.name : 'The guest') + (action === 'let-in' ? ' can play the quiz now.' : ' is out of the quiz. Messages stay open.'));
+      }, function (err) { toast(err.message, true); });
+    }
+    // Who can play the quiz: the list of invitations. Guests never see it.
+    function openInvites() {
+      var old = byId('invite-dialog');
+      if (old && old.open) return;
+      if (old) old.remove();
+      api('./api/quiz/invites', { action: 'read' }).then(function (saved) {
+        var box = document.createElement('dialog');
+        box.id = 'invite-dialog';
+        box.setAttribute('aria-labelledby', 'invite-h');
+        box.innerHTML = '<form><h3 id="invite-h">Invitations</h3><p>Messages and selfies are open to every guest who signs in. Choose here who can play the quiz. Guests never see this list, and are never told who is on it.</p>' +
+          '<label class="cd-tick"><input type="radio" name="iv-on" value="1"><span><b>Invited guests and the people they bring</b>A guest types their own name, or the name on the card they came with. You can let anyone else in with one key.</span></label>' +
+          '<label class="cd-tick"><input type="radio" name="iv-on" value=""><span><b>Everyone who signs in</b>The list is not used.</span></label>' +
+          '<label class="iv-spare"><span><b>Extra people per invitation</b>How many may join on top of the places on the card.</span><input class="fld num" data-spare type="number" min="0" max="10" step="1"></label>' +
+          '<div class="iv-bar"><input class="fld" data-find type="search" placeholder="Find an invitation" aria-label="Find an invitation" autocomplete="off"><span data-sum></span></div>' +
+          '<div class="iv-q iv-head"><span>Name on the card</span><span>Places</span><span>Here</span><span></span></div><div class="iv-list"></div>' +
+          '<button type="button" class="k cd-add" data-add>' + icon('plus') + 'Add an invitation</button>' +
+          '<footer><span class="note" role="status"></span><button type="button" class="k" data-cancel>Cancel</button><button type="submit" class="k go">Save</button></footer></form>';
+        var find = function (sel) { return box.querySelector(sel); };
+        var rows = find('.iv-list'), note = find('.note'), send = find('[type=submit]');
+        var all = function () { return Array.prototype.slice.call(rows.children); };
+        var addRow = function (inv, top) {
+          var row = document.createElement('div');
+          row.className = 'iv-q';
+          row.setAttribute('data-id', inv.id || '');
+          row.innerHTML = '<input class="fld" data-name type="text" maxlength="90" aria-label="Name on the card" autocomplete="off"><input class="fld num" data-places type="number" min="1" max="50" step="1" aria-label="Places"><em' + (inv.here ? ' class="in"' : '') + '>' + (inv.here || '') + '</em>' +
+            '<button type="button" class="k" data-drop title="Remove this invitation" aria-label="Remove this invitation">' + icon('close') + '</button>';
+          row.querySelector('[data-name]').value = inv.name || '';
+          row.querySelector('[data-places]').value = inv.places || 1;
+          rows.insertBefore(row, top ? rows.firstChild : null);
+          return row;
+        };
+        var sum = function () {
+          var list = all().filter(function (row) { return row.querySelector('[data-name]').value.trim(); });
+          var places = list.reduce(function (n, row) { return n + (Number(row.querySelector('[data-places]').value) || 1); }, 0);
+          find('[data-sum]').textContent = plural(list.length, 'invitation', 'invitations') + DOT + plural(places, 'person', 'people');
+        };
+        saved.list.forEach(function (inv) { addRow(inv); });
+        find('[name="iv-on"][value="' + (saved.on ? '1' : '') + '"]').checked = true;
+        find('[data-spare]').value = saved.spare;
+        sum();
+        find('[data-find]').addEventListener('input', function (ev) {
+          var want = ev.target.value.trim().toLowerCase();
+          all().forEach(function (row) { row.hidden = !!want && row.querySelector('[data-name]').value.toLowerCase().indexOf(want) < 0; });
+        });
+        find('[data-find]').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') ev.preventDefault(); });
+        rows.addEventListener('input', sum);
+        rows.addEventListener('click', function (ev) {
+          var button = ev.target.closest('[data-drop]');
+          if (!button) return;
+          button.closest('.iv-q').remove();
+          sum();
+        });
+        find('[data-add]').addEventListener('click', function () {
+          find('[data-find]').value = '';
+          all().forEach(function (row) { row.hidden = false; });
+          var row = addRow({}, true);
+          rows.scrollTop = 0;
+          row.querySelector('[data-name]').focus();
+          sum();
+        });
+        find('[data-cancel]').addEventListener('click', function () { box.close(); });
+        box.addEventListener('close', function () { box.remove(); });
+        box.querySelector('form').addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          if (send.disabled) return;
+          send.disabled = true;
+          note.className = 'note';
+          note.textContent = 'Saving';
+          var list = all().map(function (row) { return { id: row.getAttribute('data-id'), name: row.querySelector('[data-name]').value.trim(), places: Number(row.querySelector('[data-places]').value) || 1 }; }).filter(function (inv) { return inv.name; });
+          api('./api/quiz/invites', { action: 'save', projectKey: saved.projectKey, on: !!find('[name="iv-on"]:checked').value, spare: Number(find('[data-spare]').value) || 0, list: list }).then(function () {
+            box.close();
+            S.hostAt = 0;
+            withHost(function (view) { S.host = S.quiz = view; paintAll(); });
+            toast('The invitations are saved.');
+          }, function (err) {
+            send.disabled = false;
+            note.className = 'note bad';
+            note.textContent = err.message;
+          });
+        });
+        document.body.appendChild(box);
+        box.showModal();
+        find('[data-find]').focus();
+      }, function (err) { toast(err.message, true); });
+    }
+    // ---------- the whole event as one file ----------
+    // The look, the quiz with its answers, the questions for the couple and the invitations. It carries an event
+    // from this computer to the online wall, or back. Guests who signed in and their notes are not in it.
+    var picked = null;
+    function pictureData(src) {
+      return window.wallFetch(src).then(function (res) {
+        if (!res.ok) throw new Error('A picture of the wall could not be read. Try again.');
+        return res.blob();
+      }).then(function (blob) {
+        return new Promise(function (done, fail) {
+          var reader = new FileReader();
+          reader.onload = function () { done(reader.result); };
+          reader.onerror = function () { fail(new Error('A picture of the wall could not be read. Try again.')); };
+          reader.readAsDataURL(blob);
+        });
+      });
+    }
+    function eventData() {
+      return Promise.all([api('./api/state?notes=0'), api('./api/quiz/state', { role: 'host' }), api('./api/quiz/invites', { action: 'read' })]).then(function (got) {
+        var cfg = copy(got[0].cfg || {});
+        delete cfg.featuredNoteId;
+        return Promise.all(['cardBgImage', 'stageBgImage', 'lowerThirdPhoto', 'eventLogo'].map(function (field) {
+          if (!cfg[field] || /^data:/.test(cfg[field])) return null;
+          return pictureData(cfg[field]).then(function (data) { cfg[field] = data; });
+        })).then(function () {
+          return {
+            kind: 'event-wall', version: 1, saved: new Date().toISOString(), name: got[0].project.name, cfg: cfg,
+            quiz: { settings: got[1].settings, questions: got[1].questions },
+            invites: { on: got[2].on, spare: got[2].spare, list: got[2].list.map(function (inv) { return { id: inv.id, name: inv.name, places: inv.places }; }) }
+          };
+        });
+      });
+    }
+    function saveEvent() {
+      eventData().then(function (d) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' }));
+        a.download = 'event-' + (String(d.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'wall') + '-' + stamp(Date.now()).slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        toast('Saved ' + a.download + '. Keep it to yourselves: it holds the invitations and the quiz answers.');
+      }).catch(function (err) { toast(err.message, true); });
+    }
+    function pickEvent(anchor) {
+      var input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.addEventListener('change', function () {
+        if (!input.files[0]) return;
+        input.files[0].text().then(function (raw) {
+          var d = null;
+          try { d = JSON.parse(raw); } catch (err) {}
+          if (!d || d.kind !== 'event-wall' || !d.cfg || !d.quiz || !Array.isArray(d.quiz.questions)) throw new Error('That is not an event file. Choose one that was saved with Save this event as a file.');
+          picked = d;
+          var couple = ((d.cfg.couple || {}).questions || []).length, guests = ((d.invites || {}).list || []).length;
+          floatEl('pop', 'pop:event', anchor, '<h3>Load ' + esc(d.name || d.cfg.names || 'this event') + '?</h3><p>The file has the look, ' + plural(d.quiz.questions.length, 'quiz question', 'quiz questions') + ', ' +
+            plural(couple, 'question', 'questions') + ' for the couple and ' + plural(guests, 'invitation', 'invitations') + '.</p>' +
+            '<div class="row">' + key('ev-new', 'As a new event', 'It becomes the active event. The other events stay in the list', 'go') + key('ev-into', 'Into this event', 'Guests who signed in and their notes stay') + '</div>' +
+            '<p class="after">Into this event replaces its look, questions and invitations. Guests who signed in and their notes stay.</p>');
+        }).catch(function (err) { toast(err.message, true); });
+      });
+      input.click();
+    }
+    function loadEvent(fresh) {
+      var d = picked;
+      closeFloat();
+      if (!d || S.busy) return;
+      S.busy = moving = true;
+      toast('Loading the event. This takes a few seconds.');
+      var tell = function (path, body) {
+        return window.wallFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (!res.ok) throw new Error(data.error || 'The wall did not answer (' + res.status + ')');
+            return data;
+          });
+        });
+      };
+      var into = projectKey;
+      (fresh ? tell('./api/project', { action: 'create', name: d.name || d.cfg.names }) : Promise.resolve(null)).then(function (state) {
+        if (state) into = state.project.key;
+        return tell('./api/quiz/host', { action: 'save', projectKey: into, settings: d.quiz.settings || {}, questions: d.quiz.questions });
+      }).then(function () {
+        return tell('./api/state', { projectKey: into, cfg: d.cfg });
+      }).then(function () {
+        var inv = d.invites || {};
+        return tell('./api/quiz/invites', { action: 'save', projectKey: into, on: inv.on === true, spare: inv.spare, list: inv.list || [] });
+      }).then(function () { location.reload(); }, function (err) {
+        S.busy = moving = false;
+        toast(err.message, true);
+      });
+    }
     function exportGuests() {
       withHost(function (view) {
         var list = (view.guestList || []).slice().sort(function (a, b) { return new Date(a.at).getTime() - new Date(b.at).getTime(); });
         if (!list.length) return toast('Nobody has signed in yet.');
-        saveCsv('guests', [['Name', 'Phone', 'Signed in']].concat(list.map(function (g) { return [g.name, { phone: g.phone || '' }, stamp(g.at)]; })));
+        var checked = view.check && view.check.on;
+        saveCsv('guests', [['Name', 'Phone', 'Signed in'].concat(checked ? ['Invitation'] : [])].concat(list.map(function (g) {
+          return [g.name, { phone: g.phone || '' }, stamp(g.at)].concat(checked ? [g.play === false ? 'Not matched' : g.inv || 'Let in by the host'] : []);
+        })));
       });
     }
     function exportQuiz() {
@@ -1454,18 +2341,18 @@
         '.print{position:fixed;right:20px;top:20px;padding:10px 18px;border:0;border-radius:999px;background:#1a2247;color:#f6e7c3;font:inherit;font-weight:600;cursor:pointer}' +
         'header{min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 24px;break-after:page}' +
         'header small{letter-spacing:.42em;text-transform:uppercase;color:#a8843f;font-size:13px}' +
-        'header h1{margin:18px 0 8px;font:italic 600 clamp(44px,8vw,92px)/1.05 "Cormorant Garamond",Georgia,serif}' +
+        'header h1{margin:18px 0 8px;font:700 clamp(38px,6.6vw,76px)/1.08 "Proxima Nova","Segoe UI",sans-serif}' +
         'header p{margin:0;letter-spacing:.3em;text-transform:uppercase;font-size:13px;color:#55608c}' +
         'header i{display:block;width:180px;height:1px;margin:30px 0;background:linear-gradient(90deg,transparent,#c39d54,transparent)}' +
         'main{columns:3 260px;column-gap:18px;padding:24px;max-width:1200px;margin:0 auto}' +
         'article{break-inside:avoid;margin:0 0 18px;padding:18px;background:#fffdf8;border:1px solid #e6dcc6;border-radius:10px}' +
-        'article p{margin:0;font:500 21px/1.35 "Cormorant Garamond",Georgia,serif;overflow-wrap:anywhere}' +
+        'article p{margin:0;font:400 18px/1.42 "Proxima Nova","Segoe UI",sans-serif;overflow-wrap:anywhere}' +
         'article .ink,article svg{display:block;width:100%;max-height:240px;object-fit:contain}' +
         'article .selfie{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:7px;margin-bottom:12px}' +
         'article footer{margin-top:12px;padding-top:10px;border-top:1px solid #eadfc8;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#a8843f}' +
         '@media print{body{background:#fff}.print{display:none}main{columns:2;padding:0}}';
       var bookHtml = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Keepsake book</title>' +
-        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap">' +
+        '<link rel="stylesheet" href="' + esc(location.origin + DIR) + 'fonts/fonts.css">' +
         '<style>' + css + '</style></head><body><button class="print" type="button" onclick="window.print()">Print or save as PDF</button>' +
         '<header><small>Notes from our guests</small><h1>' + esc(info.names || 'Our celebration') + '</h1>' + (info.date ? '<p>' + esc(info.date) + '</p>' : '') +
         '<i></i><p>' + plural(notes.length, 'note', 'notes') + '</p></header><main>' + cards + '</main></body></html>');
@@ -1536,10 +2423,16 @@
         : 'The browser blocked the new window, so ' + what.toLowerCase() + ' is open here. Allow pop-ups for this page to give it a window of its own.';
     }
     function guestOpen() {
-      if (dwins.guest) return true;
+      if (phone) return phone.visible();
+      if (dwins.guest || BESIDE_PHONE) return true;
       try { return !!guestWin && !guestWin.closed; } catch (err) { return false; }
     }
     function openGuest() {
+      if (phone) {
+        if (phone.visible()) phone.hide();
+        else setView('ws:guest');
+        return;
+      }
       if (guestOpen()) {
         if (dwins.guest) raiseDwin(dwins.guest.el);
         else try { guestWin.focus(); } catch (err) {}
@@ -1563,7 +2456,7 @@
         openOutput();
         var real = false;
         try { real = !!outWin && !outWin.closed; } catch (err) {}
-        if (real || outputOpen()) return;
+        if (real || outputHere()) return;
       }
       inPlace('output');
       toast(hereNote('The output'));
@@ -1644,7 +2537,7 @@
       var scene = sceneOf(id);
       if (!scene) return;
       if (!scene.page) { toast(scene.name + ' is a dark screen. There is no page to open.'); return; }
-      openPage(pageUrl(scene), scene.name);
+      openPage(withPin(DIR + 'studio.html?out=1&only=' + encodeURIComponent(scene.id)), scene.name);
     }
     // "from" is the key a menu hangs from, when the action was picked in a menu.
     function run(act, t, from) {
@@ -1675,12 +2568,21 @@
       else if (act === 'dwin-pop') popOut(d('kind'));
       else if (act === 'dwin-copy') { if (dwins[d('kind')]) copyText(new URL(dwins[d('kind')].url, location.href).href); }
       else if (act === 'link') { if (d('link') === '0') popGuest(anchor); else popLink(anchor, Number(d('link'))); }
+      else if (act === 'laptop') popLaptop(anchor);
+      else if (act === 'laptop-new') ask(anchor, 'Make a new link?', 'The old link stops working, also on a laptop that is using it now.', 'Make a new link', function () { popLaptop(anchor, 'new'); });
+      else if (act === 'resolume') popResolume(anchor);
       else if (act === 'output') showOutput();
       else if (act === 'open-next') openScene(P.next);
       else if (act === 'open-live') openScene(P.live);
+      else if (act === 'round') window.open(withPin(DIR + 'round.html'), '_blank');
       else if (act === 'embed-open') { if (embedUrl) openPage(embedUrl, VIEW_NAMES[S.view] || 'Page'); }
       else if (act === 'scene') { if (id === P.live) toast(sceneOf(id).name + ' is on air now.'); else setNext(id); }
-      else if (act === 'scene-set') setView(id === 'quiz' ? 'design:quiz' : 'design:wall');
+      else if (act === 'scene-set') { if (id === 'couple') openCouple(); else setView(id === 'quiz' ? 'design:quiz' : 'design:wall'); }
+      else if (act === 'couple-set') openCouple();
+      else if (act === 'couple') {
+        if (from && d('act') === 'restart') ask(anchor, 'Start the questions again?', 'The screen goes back to the title card.', 'Start again', function () { coupleAction('restart', true); });
+        else coupleAction(d('act'));
+      }
       else if (act === 'scene-view') { S.list = !S.list; savePrefs(); paintScenes(); }
       else if (act === 'line-black') { if (P.live === 'black') toast('The screen is dark now.'); else setNext('black'); }
       else if (act === 'mix-reset') { barLatch = false; if (P.mix) { P.mix = 0; send(); } byId('tbar').value = '0'; paintMix(); }
@@ -1694,6 +2596,7 @@
         paintNotes();
       }
       else if (act === 'note-ok') noteAction('approve', id);
+      else if (act === 'show-note' || act === 'rotate') noteAction(act, id);
       else if (act === 'note-del') { if (arm('note:' + id)) noteAction('delete', id); }
       else if (act === 'approve-next') approveNext();
       else if (act === 'approve-all') {
@@ -1713,8 +2616,13 @@
       else if (act === 'chart-demo') openPage(withPin(DIR + 'quiz.html?view=screen&demo=1'), 'Result charts, with sample answers');
       else if (act === 'x-notes') exportNotes();
       else if (act === 'x-guests') exportGuests();
+      else if (act === 'invites') openInvites();
+      else if (act === 'let-in' || act === 'keep-out') guestAct(act, id);
       else if (act === 'x-quiz') exportQuiz();
       else if (act === 'x-book') openBook();
+      else if (act === 'ev-save') saveEvent();
+      else if (act === 'ev-load') pickEvent(anchor);
+      else if (act === 'ev-new' || act === 'ev-into') loadEvent(act === 'ev-new');
       else if (act === 'area-max') { if (slot) { S.max = S.max === slot ? '' : slot; applyLayout(); } }
       else if (act === 'area-hide') { if (slot) showPanel(S.layout[slot], false); }
       else if (act === 'area-swap') { if (slot) swapArea(slot, d('type')); }
@@ -1722,8 +2630,10 @@
       else if (act === 'layout-reset') {
         S.layout = copy(DEFAULT_LAYOUT);
         S.sizes = copy(DEFAULT_SIZES);
+        S.autoLeft = true;
         S.hidden = {};
         S.max = '';
+        phone?.resetLayout();
         savePrefs();
         applySizes();
         applyLayout();
@@ -1798,6 +2708,7 @@
       ev.preventDefault();
       var kind = el.getAttribute('data-split');
       drag = { kind: kind, el: el, id: ev.pointerId, x: ev.clientX, y: ev.clientY, from: S.sizes[kind], h: byId('c-mid').getBoundingClientRect().height || 1 };
+      if (kind === 'left') drag.from = byId('c-left').getBoundingClientRect().width;
       el.classList.add('drag');
       try { el.setPointerCapture(ev.pointerId); } catch (err) {}
     });
@@ -1806,6 +2717,7 @@
       var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
       var v = drag.kind === 'left' ? drag.from + dx : drag.kind === 'right' ? drag.from - dx : drag.kind === 'top' ? drag.from + dy / drag.h : drag.from - dy;
       S.sizes[drag.kind] = clamp(v, LIMITS[drag.kind][0], LIMITS[drag.kind][1]);
+      if (drag.kind === 'left' && dx) S.autoLeft = false;
       applySizes();
       layoutFrames();
     });
@@ -1823,22 +2735,25 @@
       if (!el) return;
       var kind = el.getAttribute('data-split');
       S.sizes[kind] = DEFAULT_SIZES[kind];
+      if (kind === 'left') S.autoLeft = true;
       savePrefs();
       applySizes();
       layoutFrames();
     });
 
     document.addEventListener('keydown', function (ev) {
-      if (document.querySelector('#scan-dialog[open]')) return;
-      if (ev.key === 'Escape') { closeFloat(); return; }
+      if (document.querySelector('dialog[open]')) return;
+      if (ev.key === 'Escape') { closeFloat(); if (phone) phone.restore(); return; }
+      if (phone && phone.expanded()) return;
       if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat || S.view !== 'show') return;
       if (ev.key === 'F9') { ev.preventDefault(); approveNext(); return; }
       var el = ev.target;
       var tag = el && el.tagName;
-      if (tag === 'DIV' && el.hasAttribute('data-scene') && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); setNext(el.getAttribute('data-scene')); return; }
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A') return;
       var scene = SCENES.filter(function (s) { return s.key === ev.key; })[0];
       if (scene) { ev.preventDefault(); setNext(scene.id); return; }
+      var move = { ArrowRight: 'next', PageDown: 'next', ArrowLeft: 'back', PageUp: 'back', m: 'match', M: 'match' }[ev.key];
+      if (move && round().up && (move !== 'match' || round().match)) { ev.preventDefault(); coupleAction(move); return; }
       if (ev.key === 'Enter') { ev.preventDefault(); take(ev.shiftKey ? 0 : S.fade); }
     });
     window.addEventListener('resize', function () { closeFloat(); layoutFrames(); });
@@ -1847,16 +2762,23 @@
       ['mon-live', 'mon-next', 'ws'].forEach(function (id) { watcher.observe(byId(id)); });
     }
     window.addEventListener('storage', function (ev) {
-      if (ev.key !== PROGRAM_KEY) return;
+      if (ev.key !== PROGRAM_KEY || shared.up) return;
       var other = loadProgram();
       if (other && other.at > P.at) { P = other; if (!P.next) P.next = P.live; paintProgram(); }
     });
     if (bus) {
       bus.onmessage = function (ev) {
         var m = ev.data || {};
-        if (m.type === 'out') S.outSeen = Date.now();
-        else if (m.type === 'out-closed') S.outSeen = 0;
+        if (m.type === 'out') {
+          S.outSeen = Date.now();
+          outputSize = Number.isSafeInteger(m.width) && m.width > 0 && Number.isSafeInteger(m.height) && m.height > 0
+            ? { width: m.width, height: m.height } : null;
+        } else if (m.type === 'out-closed') {
+          S.outSeen = 0;
+          outputSize = null;
+        }
         else return;
+        layoutFrames();
         paintTop();
         paintStatus();
       };
@@ -1868,7 +2790,10 @@
       var wantHost = !S.host || Date.now() - S.hostAt > (S.hidden.guests ? 12000 : 6000);
       var good = 0;
       var jobs = [
-        api('./api/state').then(function (state) { good += 1; if (mine === epoch) S.wall = state; }),
+        api('./api/state' + (S.wall && S.wall.stamp ? '?since=' + encodeURIComponent(S.wall.stamp) : '')).then(function (state) {
+          good += 1;
+          if (mine === epoch && !state.unchanged) S.wall = state;
+        }),
         api('./api/quiz/state', { role: wantHost ? 'host' : 'screen' }).then(function (view) {
           good += 1;
           if (mine !== epoch) return;
@@ -1879,17 +2804,19 @@
       Promise.all(jobs.map(function (job) { return job.catch(function () {}); })).then(function () {
         S.connected = good > 0;
         paintAll();
-        setTimeout(poll, S.online ? 5000 : 3000);
+        setTimeout(poll, S.quiz && S.quiz.mode !== 'open' && (S.quiz.status === 'ready' || S.quiz.status === 'open') ? pace(1000, 1500) : 3000);   // a running question is followed closely
       });
     }
     function tick() {
+      if (outputSize && !outputHere()) { outputSize = null; layoutFrames(); }
       var d = new Date();
       text('clock', two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()));
       paintTop();
       paintStatus();
     }
     function begin() {
-      if (!stored || staleMix) commit();
+      if (SHARED) join();
+      else if (dropOldRound() || !stored || staleMix) commit();
       say({ type: 'who' });
       poll();
       tick();
@@ -1905,13 +2832,14 @@
         if (err.status !== 403) return begin();
         var el = document.createElement('div');
         el.className = 'blocker';
-        el.innerHTML = '<div><h1>The control room runs on the host computer</h1><p>Open this page on the computer that runs the wall. Guests use the guest page.</p>' +
+        el.innerHTML = '<div><h1>The control room runs on the main computer</h1><p>To run it here too, open the private link shown there: press Output, then On the other laptop. Guests use the guest page.</p>' +
           '<a class="k go" href="' + esc(withPin(DIR + 'quiz.html?view=home')) + '">Go to the guest page</a></div>';
         document.body.appendChild(el);
       });
     }
   }
 
+  try { bus = new BroadcastChannel(CHANNEL); } catch (err) {}
   if (OUT) startOutput();
   else startRoom();
 })();

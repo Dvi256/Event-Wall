@@ -56,16 +56,18 @@
   var onQuizPage = /\/quiz(\.html)?$/i.test(location.pathname);
   // The control room (studio.html) is a host page; its output window (?out) is a screen.
   var onStudio = /\/studio(\.html)?$/i.test(location.pathname);
-  // The wall page itself (not the quiz or the control room).
-  var onWall = !onQuizPage && !onStudio;
+  // The page for the two round side screens (round.html) is a screen.
+  var onRound = /\/round(\.html)?$/i.test(location.pathname);
+  // The wall page itself (not the quiz, the control room or the round screens).
+  var onWall = !onQuizPage && !onStudio && !onRound;
   // The control room shows the wall page in its own frame (Wall settings); that frame keeps it.
   var inRoom = false;
   try { inRoom = !!(window.frameElement && window.frameElement.id === 'embed-frame'); } catch (e) {}
   var quizView = onQuizPage ? params.get('view') : '';
   var guestMode = onQuizPage ? (quizView !== 'host' && quizView !== 'screen')
-    : (params.get('guest') === '1' || params.get('view') === 'guest');
+    : !onRound && (params.get('guest') === '1' || params.get('view') === 'guest');
   var ledMode = onQuizPage ? quizView === 'screen'
-    : (params.get('display') === 'led' || params.get('view') === 'led' || (onStudio && params.has('out')));
+    : onRound || params.get('display') === 'led' || params.get('view') === 'led' || (onStudio && params.has('out'));
   var hostMode = !guestMode && !ledMode;
   // Guests and screens can be pinned to one wall with ?e=<wall-id>;
   // otherwise they follow the wall the host made active.
@@ -438,7 +440,8 @@
           method: opts.method || 'POST',
           headers: headers,
           body: opts.body,
-          cache: 'no-store'
+          cache: 'no-store',
+          signal: opts.signal
         });
       } catch (e) {
         throw apiError(503, OFFLINE);
@@ -449,10 +452,11 @@
     return r;
   }
 
-  async function rpc(fn, args, asHost) {
+  async function rpc(fn, args, asHost, signal) {
     var r = await call('/rest/v1/rpc/' + fn, {
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(args || {})
+      body: JSON.stringify(args || {}),
+      signal: signal
     }, asHost);
     var text = await r.text();
     var data = null;
@@ -546,7 +550,8 @@
   };
   // What the page was last given: only notes the page has seen may be
   // removed when it saves, so a guest note that just arrived is never lost.
-  var delivered = { token: null, ids: new Set() };
+  // The settings are kept too, to see which of them the page changed itself.
+  var delivered = { token: null, ids: new Set(), cfg: null };
 
   function noteCanon(id) {
     if (!store.canon.has(id)) store.canon.set(id, canon(withoutMeta(store.notes.get(id))));
@@ -571,7 +576,8 @@
     var list = Array.from(store.notes.values()).sort(byTime).map(fromServerMsg);
     delivered = {
       token: (store.wallId || 'none') + '@' + store.rev + (store.withNotes ? '' : ':settings'),
-      ids: new Set(list.map(function (m) { return String(m.id); }))
+      ids: new Set(list.map(function (m) { return String(m.id); })),
+      cfg: store.cfg
     };
     var out = meta(extra);
     out.cfg = fromServerCfg(store.cfg);
@@ -673,7 +679,25 @@
     return o;
   }
 
-  // The host page saves the whole wall; send only what actually changed.
+  // The settings to save: the newest ones, with only what this page changed. So two computers can
+  // work side by side, and a change of colour here never takes back something the other one just did.
+  function mergedCfg(sent) {
+    if (!sent || !store.cfg) return sent || store.cfg;
+    var before = delivered.cfg || store.cfg;
+    var next = Object.assign({}, store.cfg);
+    Object.keys(sent).forEach(function (k) {
+      if (canon(sent[k]) !== canon(before[k])) next[k] = sent[k];
+    });
+    Object.keys(before).forEach(function (k) {
+      if (sent[k] === undefined && k !== 'couple') delete next[k];
+    });
+    // Which note is held on the big screen changes with the notes only.
+    if (store.cfg.featuredNoteId !== undefined) next.featuredNoteId = store.cfg.featuredNoteId;
+    return next;
+  }
+
+  // The host page saves the wall; send only what actually changed. Without a list of notes, the notes
+  // stay as they are. Notes the wall already has are never overwritten: approving them has its own way.
   function saveState(body) {
     return queued(async function () {
       requireHost();
@@ -682,24 +706,29 @@
         throw apiError(409, 'The wall was still loading. Please make that change again.');
       }
       var wallId = store.wallId;
-      var cfgOut = await cfgToServer(body && body.cfg, wallId);
+      var sent = await cfgToServer(body && body.cfg, wallId);
+      await doSync(false);
+      if (store.wallId !== wallId || (body && body.projectKey && body.projectKey !== wallId)) {
+        throw apiError(409, 'The active event changed. This page will show the new one in a moment.');
+      }
+      var cfgOut = mergedCfg(sent);
       var cfgChanged = canon(cfgOut) !== canon(store.cfg);
       var posted = new Set();
       var upserts = [];
-      var list = body && Array.isArray(body.messages) ? body.messages : [];
-      for (var i = 0; i < list.length; i++) {
-        var m = list[i];
-        if (!m || typeof m !== 'object' || m.id === undefined || m.id === null) continue;
-        var id = String(m.id);
-        if (posted.has(id)) continue;
-        posted.add(id);
-        var sm = await msgToServer(m, wallId);
-        if (!store.notes.has(id) || noteCanon(id) !== canon(withoutMeta(sm))) upserts.push(sm);
-      }
       var deletes = [];
-      delivered.ids.forEach(function (id) {
-        if (!posted.has(id) && store.notes.has(id)) deletes.push(id);
-      });
+      if (body && Array.isArray(body.messages)) {
+        for (var i = 0; i < body.messages.length; i++) {
+          var m = body.messages[i];
+          if (!m || typeof m !== 'object' || m.id === undefined || m.id === null) continue;
+          var id = String(m.id);
+          if (posted.has(id)) continue;
+          posted.add(id);
+          if (!store.notes.has(id) && !delivered.ids.has(id)) upserts.push(await msgToServer(m, wallId));
+        }
+        delivered.ids.forEach(function (id) {
+          if (!posted.has(id) && store.notes.has(id)) deletes.push(id);
+        });
+      }
       if (cfgChanged || upserts.length || deletes.length) {
         await rpc('wall_host_apply', {
           p_wall: wallId,
@@ -722,8 +751,9 @@
           store.notes.delete(id);
           store.canon.delete(id);
         });
-        delivered.ids = posted;
+        if (body && Array.isArray(body.messages)) delivered.ids = posted;
       }
+      if (sent) delivered.cfg = sent;
       return meta();
     });
   }
@@ -733,7 +763,7 @@
   var SCAN_FIELDS = new Set([
     'showQr', 'qrItems', 'qrSourceCode', 'qrRhythm', 'qrBoardScale', 'qrBoardX', 'qrBoardY',
     'qrStyle', 'qrTitle', 'qrSubtitle', 'qrShowSeconds', 'qrRestSeconds', 'qrStartedAt',
-    'lowerThirdPhoto', 'lowerThirdPhotoEnabled', 'waNumber', 'tgHandle'
+    'lowerThirdPhoto', 'lowerThirdPhotoEnabled', 'waNumber', 'tgHandle', 'couple'
   ]);
 
   function saveScanBoard(body) {
@@ -748,6 +778,12 @@
           Array.isArray(patch.qrItems) || Object.keys(patch.qrItems).some(function (k) {
             return ['guest', 'whatsapp', 'telegram'].indexOf(k) < 0 || typeof patch.qrItems[k] !== 'boolean';
           }))) throw apiError(400, 'Invalid scan board channels');
+
+      if (patch.couple !== undefined && (!patch.couple || typeof patch.couple !== 'object' ||
+          !Array.isArray(patch.couple.questions) ||
+          patch.couple.questions.some(function (q) { return typeof q !== 'string'; }))) {
+        throw apiError(400, 'The questions are missing');
+      }
 
       function checkWall() {
         if (!store.isHost) throw apiError(403, 'Sign in as the wall host to change the wall');
@@ -843,34 +879,55 @@
     });
   }
 
-  // ---------- guest sign-in and the quiz ----------------------------------------
+  // ---------- guest sign-in, the invitations and the quiz ------------------------
 
   // Each of these is one database function, which gets the page's own request.
   var QUIZ_FN = {
     'guest-access': 'wall_guest_access',
     'guest-register': 'wall_guest_register',
+    'guest-name': 'wall_guest_name',
+    'guest-invite': 'wall_guest_invite',
     'quiz/state': 'wall_quiz_state',
     'quiz/play': 'wall_quiz_play',
     'quiz/answer': 'wall_quiz_answer',
-    'quiz/host': 'wall_quiz_host'
+    'quiz/host': 'wall_quiz_host',
+    'quiz/invites': 'wall_quiz_invites'
   };
 
-  async function quizCall(route, body) {
-    var asHost = route === 'quiz/host' || (route === 'quiz/state' && body.role === 'host');
+  async function quizCall(route, body, signal) {
+    var asHost = route === 'quiz/host' || route === 'quiz/invites' ||
+      (route === 'quiz/state' && (body.role === 'host' || body.role === 'demo'));
     if (asHost && !loadSession()) throw apiError(403, 'Sign in as the wall host to run the quiz');
+    var args = { p_wall: pinnedWall, p_body: body };
     try {
-      return await rpc(QUIZ_FN[route], { p_wall: pinnedWall, p_body: body }, asHost);
+      return await rpc(QUIZ_FN[route], args, asHost, signal);
     } catch (err) {
       if (asHost && err.status === 403 && loadSession()) notAHost();
+      // A tap on an answer is worth a second try when the network or the service hiccups. The first answer counts, so it is safe.
+      if ((route === 'quiz/answer' || route === 'quiz/play') && (err.status >= 500 || err.status === 429)) {
+        await new Promise(function (go) { setTimeout(go, 400 + Math.random() * 600); });
+        return rpc(QUIZ_FN[route], args, asHost, signal);
+      }
       throw err;
     }
   }
 
+  // ---------- one programme for every control room and screen ---------------------
+  // Which scene is on air is kept in the database, so a control room on another computer and every screen
+  // follow it. Only a signed-in host changes it. A screen says which one it is, so the host sees what is open.
+  function programCall(query, body, signal) {
+    var ask = { as: query.get('as') || '', me: query.get('me') || '', in: query.get('in') || '', size: query.get('size') || '' };
+    ['set', 'seed', 'roundAge'].forEach(function (k) { if (body[k] !== undefined) ask[k] = body[k]; });
+    var changes = !!(ask.set || ask.seed);
+    if (changes) requireHost();
+    return rpc('wall_program_state', { p_wall: pinnedWall, p_body: ask }, changes, signal);
+  }
+
   // ---------- answer the pages' /api requests --------------------------------
 
-  var API_RE = /\/api\/(state|scan-board|guest-message|message-action|projects|project|info|guest-access|guest-register|quiz\/(?:state|play|answer|host))$/;
+  var API_RE = /\/api\/(state|scan-board|guest-message|message-action|projects|project|info|program|guest-access|guest-register|guest-name|guest-invite|quiz\/(?:state|play|answer|host|invites))$/;
 
-  async function handle(route, method, rawBody) {
+  async function handle(route, method, rawBody, query, signal) {
     try {
       var body = {};
       if (typeof rawBody === 'string' && rawBody) body = JSON.parse(rawBody);
@@ -887,7 +944,8 @@
       if (method === 'POST' && route === 'guest-message') return respond(200, await guestMessage(body));
       if (method === 'POST' && route === 'message-action') return respond(200, await messageAction(body));
       if (method === 'POST' && route === 'project') return respond(200, await projectAction(body));
-      if (method === 'POST' && QUIZ_FN[route]) return respond(200, await quizCall(route, body));
+      if (route === 'program') return respond(200, await programCall(query, body, signal));
+      if (method === 'POST' && QUIZ_FN[route]) return respond(200, await quizCall(route, body, signal));
       return respond(404, { error: 'Not found' });
     } catch (err) {
       if (!err.status) console.error('[wall online]', err);
@@ -902,7 +960,7 @@
       var match = u.origin === location.origin && API_RE.exec(u.pathname);
       if (match) {
         var method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
-        return handle(match[1], method, init && init.body);
+        return handle(match[1], method, init && init.body, u.searchParams, init && init.signal);
       }
     } catch (e) {}
     return realFetch(input, init);

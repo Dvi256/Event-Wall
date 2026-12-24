@@ -6,20 +6,8 @@
   encoder.stringToBytes = encoder.stringToBytesFuncs['UTF-8'];
   const cache = new Map();
 
-  // Only the simulator can opt into public codes. The guest frames, their API
-  // calls, host pages and output controls always keep their own origin.
-  window.guestQrUrl = function (link) {
-    const url = new URL(link, location.href);
-    if (url.origin !== location.origin || !['127.0.0.1','localhost','[::1]'].includes(url.hostname)) return url.href;
-    try {
-      const base = window.top.document.documentElement.dataset.publicQrBase;
-      if (!base || new URL(base).protocol !== 'https:') return url.href;
-      if (!['/', '/quiz.html'].includes(url.pathname)) return url.href;
-      const target = new URL(url.pathname.slice(1), base);
-      target.search = url.search;
-      return target.href;
-    } catch { return url.href; }
-  };
+  // The server supplies the guests' address. It is used as it is, never replaced by one from another page.
+  window.guestQrUrl = link => new URL(link, location.href).href;
 
   // A single path of horizontal runs. Only numeric coordinates reach the SVG.
   window.scanCodeSvg = function scanCodeSvg(text) {
