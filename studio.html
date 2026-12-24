@@ -219,6 +219,7 @@
   .scn-index { background:#ffffff17; color:var(--mut); }
   .tg.air { background:var(--red); color:white; }
   .tg.nx { background:#3fbf6a; color:#062710; }
+  .tg.out { flex:none; display:inline-block; padding:0 5px; border-radius:3px; background:var(--amber); color:#2a1f04; font:750 8.5px/13px var(--ui); letter-spacing:.03em; text-transform:uppercase; white-space:nowrap; vertical-align:1px; }
   .scn .nm :is(b,small) { display:block; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .scn .nm b { font:600 12px/18px var(--ui); color:var(--hi); }
   .scn .nm small { font:400 10.5px/14px var(--ui); color:var(--mut); }
@@ -484,14 +485,14 @@
   .pop .k { height: 22px; padding: 0 9px; }
   .toast { position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%); z-index: 80; max-width: min(560px, 90vw); padding: 7px 12px; border-radius: 5px; background: #202121; box-shadow: var(--pop-sh); color: var(--hi); }
   .toast.bad { box-shadow: var(--pop-sh), 0 0 0 1px rgba(229, 72, 77, .8); color: #ffd0d5; }
-  :is(#couple-dialog, #invite-dialog) { width: min(640px, 94vw); max-height: 92vh; overflow: auto; padding: 16px 18px; border: 0; border-radius: 6px; background: linear-gradient(#2c2d2d 0, #202121 96px) #202121; color: var(--text); box-shadow: var(--pop-sh); }
-  :is(#couple-dialog, #invite-dialog)::backdrop { background: rgba(2, 3, 4, .66); }
-  :is(#couple-dialog, #invite-dialog) h3 { margin: 0 0 3px; font: 600 14px/1.3 var(--ui); color: var(--hi); }
-  :is(#couple-dialog, #invite-dialog) p { margin: 0 0 12px; font-size: 12px; color: var(--mut); }
-  :is(#couple-dialog, #invite-dialog) label { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; margin-top: 6px; font-size: 12px; }
-  :is(#couple-dialog, #invite-dialog) label > span { padding-top: 6px; color: var(--mut); }
-  :is(#couple-dialog, #invite-dialog) .fld { width: 100%; height: 30px; padding: 5px 8px; font: 400 13px/1.4 var(--ui); }
-  :is(#couple-dialog, #invite-dialog) textarea.fld { height: auto; min-height: 47px; max-height: 140px; resize: vertical; display: block; field-sizing: content; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) { width: min(640px, 94vw); max-height: 92vh; overflow: auto; padding: 16px 18px; border: 0; border-radius: 6px; background: linear-gradient(#2c2d2d 0, #202121 96px) #202121; color: var(--text); box-shadow: var(--pop-sh); }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog)::backdrop { background: rgba(2, 3, 4, .66); }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) h3 { margin: 0 0 3px; font: 600 14px/1.3 var(--ui); color: var(--hi); }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) p { margin: 0 0 12px; font-size: 12px; color: var(--mut); }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) label { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; margin-top: 6px; font-size: 12px; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) label > span { padding-top: 6px; color: var(--mut); }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) .fld { width: 100%; height: 30px; padding: 5px 8px; font: 400 13px/1.4 var(--ui); }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) textarea.fld { height: auto; min-height: 47px; max-height: 140px; resize: vertical; display: block; field-sizing: content; }
   .cd-list { margin-top: 10px; }
   .cd-q { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; margin-top: 6px; font-size: 12px; }
   .cd-q .num { padding-top: 6px; color: var(--mut); text-align: right; }
@@ -510,20 +511,24 @@
   #invite-dialog .iv-head span { text-align: center; }
   #invite-dialog .iv-head span:first-child { text-align: left; }
   #invite-dialog button.cd-add { margin-left: 0; }
-  #invite-dialog label.cd-tick { margin-top: 8px; padding-top: 0; border-top: 0; }
+  :is(#invite-dialog, #keep-dialog) label.cd-tick { margin-top: 8px; padding-top: 0; border-top: 0; }
+  #keep-dialog { width: min(560px, 94vw); }
+  #keep-dialog .kp-bar { height: 5px; margin-top: 16px; border-radius: 3px; background: rgba(231, 232, 235, .14); overflow: hidden; }
+  #keep-dialog .kp-bar i { display: block; width: 0; height: 100%; border-radius: 3px; background: var(--acc); transition: width .2s; }
+  #keep-dialog .note { overflow-wrap: anywhere; }
   #invite-dialog label.iv-spare { grid-template-columns: minmax(0, 1fr) 62px; gap: 12px; margin-top: 12px; align-items: center; }
   #invite-dialog label.iv-spare > span { padding: 0; line-height: 1.45; }
   #invite-dialog .iv-spare b { display: block; color: var(--hi); font-weight: 600; }
   .cd-tools .k { width: 26px; height: 26px; padding: 0; }
-  :is(#couple-dialog, #invite-dialog) .cd-add { margin: 8px 0 0 34px; height: 28px; padding: 0 12px; }
-  :is(#couple-dialog, #invite-dialog) .cd-tick { grid-template-columns: 22px minmax(0, 1fr); gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(231, 232, 235, .1); cursor: pointer; }
-  :is(#couple-dialog, #invite-dialog) .cd-tick input { margin: 2px 0 0 4px; accent-color: var(--acc); }
-  :is(#couple-dialog, #invite-dialog) .cd-tick span { padding: 0; line-height: 1.45; }
-  :is(#couple-dialog, #invite-dialog) .cd-tick b { display: block; color: var(--hi); font-weight: 600; }
-  :is(#couple-dialog, #invite-dialog) footer { position: sticky; bottom: -16px; margin: 12px -18px -16px; padding: 10px 18px; display: flex; align-items: center; gap: 6px; background: #202121; border-top: 1px solid #020304; }
-  :is(#couple-dialog, #invite-dialog) footer .note { flex: 1; min-width: 0; color: var(--mut); }
-  :is(#couple-dialog, #invite-dialog) footer .note.bad { color: #ffb3b8; }
-  :is(#couple-dialog, #invite-dialog) footer .k { height: 26px; padding: 0 14px; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) .cd-add { margin: 8px 0 0 34px; height: 28px; padding: 0 12px; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) .cd-tick { grid-template-columns: 22px minmax(0, 1fr); gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(231, 232, 235, .1); cursor: pointer; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) .cd-tick input { margin: 2px 0 0 4px; accent-color: var(--acc); }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) .cd-tick span { padding: 0; line-height: 1.45; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) .cd-tick b { display: block; color: var(--hi); font-weight: 600; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) footer { position: sticky; bottom: -16px; margin: 12px -18px -16px; padding: 10px 18px; display: flex; align-items: center; gap: 6px; background: #202121; border-top: 1px solid #020304; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) footer .note { flex: 1; min-width: 0; color: var(--mut); }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) footer .note.bad { color: #ffb3b8; }
+  :is(#couple-dialog, #invite-dialog, #keep-dialog) footer .k { height: 26px; padding: 0 14px; }
   .blocker { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: rgba(2, 3, 4, .92); text-align: center; }
   .blocker div { max-width: 420px; }
   .blocker h1 { margin: 0 0 8px; font: 600 20px/1.25 var(--ui); color: var(--hi); }
@@ -683,6 +688,7 @@
 <script src="./scan-code.js"></script>
 <script src="./scan-board.js?v=wall-theme-1"></script>
 <script src="./scan-settings.js?v=wall-theme-1"></script>
+<script src="./keepsake.js"></script>
 <script src="./wall-config.js"></script>
 <script src="./wall-online.js"></script>
 <script src="./studio.js"></script>

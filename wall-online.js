@@ -843,6 +843,17 @@
     return queued(async function () {
       requireHost();
       if (!store.loaded) await doSync(true);
+      if (body && body.action === 'approve' && Array.isArray(body.ids)) {      // the notes the host saw, in one go
+        var many = body.ids.map(String), got = [];
+        for (var i = 0; i < many.length; i += 6) {
+          (await Promise.all(many.slice(i, i + 6).map(function (id) {
+            return rpc('wall_moderate', { p_wall: store.wallId, p_action: 'approve', p_id: id }, true)
+              .catch(function (err) { if (err.status === 404) return null; throw err; });      // removed by the other operator
+          }))).forEach(function (one) { if (one) got = got.concat(one.affectedIds || []); });
+        }
+        await doSync(false);
+        return deliver({ action: 'approve', affectedIds: got });
+      }
       var res = await rpc('wall_moderate', {
         p_wall: store.wallId,
         p_action: body && body.action,

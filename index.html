@@ -18,15 +18,6 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
 <script src="./vendor/react.production.min.js"></script>
 <script src="./vendor/react-dom.production.min.js"></script>
 <script src="./support.js"></script>
-<script>
-  // A few weights are not kept with the app. They come when there is internet, and no page waits for them.
-  addEventListener('load', function () {
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Dancing+Script:wght@400;600&display=swap';
-    document.head.appendChild(link);
-  });
-</script>
 </head>
 <body>
 <x-dc>
@@ -1286,7 +1277,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                   <sc-if value="{{ card.circleInitial }}" hint-placeholder-val="">
                     <div style="width:{{ card.circleSize }}px;height:{{ card.circleSize }}px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:{{ card.avatarBg }};border:2px solid rgba(255,255,255,.9);box-shadow:0 3px 10px rgba(60,45,20,.2);font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:{{ card.avatarFont }}px;color:{{ card.inkHex }}">{{ card.circleInitial }}</div>
                   </sc-if>
-                  <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:600;font-size:{{ card.nameSize }}px;color:{{ card.inkHex }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">— {{ card.name }}</div>
+                  <div style="font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-weight:700;font-size:{{ card.nameSize }}px;color:{{ card.inkHex }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">— {{ card.name }}</div>
                 </div>
                 <!-- guest book page stamp -->
                 <div style="position:absolute;left:16px;bottom:12px;width:{{ card.stampSize }}px;height:{{ card.stampSize }}px;border:1.5px dashed {{ card.inkHex }};border-radius:50%;opacity:.34;transform:rotate(-11deg);display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none">
@@ -1369,6 +1360,16 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
             </sc-for>
           </div>
 
+          <sc-if value="{{ padNameFixed }}" hint-placeholder-val="">
+            <div class="n8n-name-fixed" style="display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 8px 8px 14px;border:1px solid #ddd2ba;border-radius:10px;background:#fffdf6">
+              <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+                <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">Your name</span>
+                <b style="font-size:17px;font-weight:600;line-height:1.25;overflow-wrap:anywhere">{{ padNameFixed }}</b>
+              </span>
+              <button type="button" onClick="{{ changeGuestName }}" style="flex:none;min-height:40px;border:1px solid #d5c8a9;background:transparent;color:inherit;font-family:'Proxima Nova','Segoe UI','Jost',sans-serif;font-size:14px;padding:8px 16px;border-radius:9px;cursor:pointer">Change</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ padNameFree }}" hint-placeholder-val="{{ true }}">
           <label style="display:flex;flex-direction:column;gap:8px">
             <span style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">
               <span>Your name</span>
@@ -1379,6 +1380,7 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               <span role="alert" style="font-size:13px;line-height:1.4;color:#ff9b84">{{ nameError }}</span>
             </sc-if>
           </label>
+          </sc-if>
 
           <sc-if value="{{ tabWrite }}" hint-placeholder-val="">
             <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fffdf6;border:1px solid #e8dfc9;border-radius:14px;padding:10px">
@@ -1500,12 +1502,6 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
               </sc-if>
             </sc-if>
 
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fffdf6;border:1px solid #e8dfc9;border-radius:14px;padding:10px">
-              <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">Hand style</span>
-              <sc-for list="{{ typeFontPills }}" as="f" hint-placeholder-count="3">
-                <button onClick="{{ f.onPick }}" style="border:1px solid {{ f.ring }};background:{{ f.bg }};color:{{ f.fg }};font-family:{{ f.css }};font-style:{{ f.fstyle }};font-size:18px;padding:7px 14px;border-radius:9px;cursor:pointer">{{ f.label }}</button>
-              </sc-for>
-            </div>
             <div style="position:relative;height:min(45vh,360px);min-height:270px;border-radius:12px;overflow:hidden;background-image:{{ padPaperImg }};background-color:{{ padPaperBg }};box-shadow:inset 0 0 0 1px rgba(60,45,20,.12), inset 0 2px 14px rgba(60,45,20,.08)">
               <textarea value="{{ typeText }}" onInput="{{ onTypeText }}" maxLength="240" placeholder="type your message..." style="position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;background:transparent;border:none;outline:none;resize:none;padding:{{ guestTypeTop }}px 32px 32px {{ typePaperInset }}px;font-family:{{ typeFontCss }};font-style:{{ typeFontStyle }};font-size:34px;line-height:{{ typeLineHeight }};color:{{ typeInkHex }};letter-spacing:0"></textarea>
               <div style="position:absolute;right:16px;bottom:12px;font-size:12px;color:rgba(90,75,50,.58);background:{{ typeCounterBg }};border-radius:6px;padding:3px 7px;pointer-events:none">{{ typeCount }} / 240</div>
@@ -1709,13 +1705,6 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
                 <button onClick="{{ ink.onPick }}" title="{{ ink.name }}" style="width:28px;height:28px;border-radius:50%;cursor:pointer;background:{{ ink.hex }};border:3px solid {{ ink.ring }}"></button>
               </sc-for>
             </div>
-            <div style="width:1px;height:26px;background:#e4dac4"></div>
-            <div style="display:flex;align-items:center;gap:9px">
-              <span style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#8a7d63">Hand</span>
-              <sc-for list="{{ typeFontPills }}" as="f" hint-placeholder-count="3">
-                <button onClick="{{ f.onPick }}" style="border:1px solid {{ f.ring }};background:{{ f.bg }};color:{{ f.fg }};font-family:{{ f.css }};font-style:{{ f.fstyle }};font-size:19px;padding:6px 16px;border-radius:9px;cursor:pointer">{{ f.label }}</button>
-              </sc-for>
-            </div>
           </div>
           <div style="flex:1;min-height:0;display:flex;gap:20px">
             <div style="flex:1;min-width:0;position:relative;border-radius:12px;overflow:hidden;background-image:{{ padPaperImg }};background-color:{{ padPaperBg }};box-shadow:inset 0 0 0 1px rgba(60,45,20,.12), inset 0 2px 14px rgba(60,45,20,.08)">
@@ -1853,9 +1842,9 @@ try { if (window.frameElement && window.frameElement.id === 'embed-frame') docum
         <div style="height:3px;flex:none;background:linear-gradient(90deg,#fd8925,#ff0c00 68%,transparent)"></div>
         <div style="flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:20px 22px 16px;border-bottom:1px solid #393247">
           <div style="display:flex;flex-direction:column;gap:6px">
-            <span style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#ff6a2b">Photo framing</span>
-            <strong style="font-size:28px;line-height:1.12;font-weight:400;color:#f5f3f7">Set all three LED crops</strong>
-            <span style="font-size:14px;color:#8f8998">Photo panel · Polaroid · Circle</span>
+            <span style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#ff6a2b">Almost done</span>
+            <strong style="font-size:28px;line-height:1.12;font-weight:400;color:#f5f3f7">Your photo on the big screen</strong>
+            <span style="font-size:14px;color:#8f8998">It can appear in these three shapes. Drag to move it, slide to zoom.</span>
           </div>
           <button onClick="{{ closePhotoEditor }}" title="Close photo framing" aria-label="Close photo framing" style="width:40px;height:40px;flex:none;border:1px solid #514861;background:#211a2d;color:#a9a3ae;font-size:20px;border-radius:8px;cursor:pointer">x</button>
         </div>
@@ -2381,10 +2370,9 @@ class Component extends DCLogic {
 
   THEMES = window.WallTheme.presets;
 
+  // Every typed note is written in the event's own fonts. A guest's own handwriting comes from the Handwrite page.
   TYPEFONTS = [
-    { label: 'Clear',   css: "'Proxima Nova','Segoe UI','Jost',sans-serif", style: 'normal' },
-    { label: 'Casual',  css: "'Caveat', cursive", style: 'normal' },
-    { label: 'Flowing', css: "'Dancing Script', cursive", style: 'normal' }
+    { label: 'Clear', css: "'Proxima Nova','Segoe UI','Jost',sans-serif", style: 'normal' }
   ];
 
   CH_META = {
@@ -2457,11 +2445,13 @@ class Component extends DCLogic {
     return cfg;
   }
 
-  defaultSelfieCrops() {
+  // A tall photo starts framed on its upper part, where the faces are.
+  defaultSelfieCrops(size) {
+    const y = size && size.height > size.width * 1.1 ? 14 : 50;
     return {
-      side: { x: 50, y: 50, zoom: 1 },
-      polaroid: { x: 50, y: 50, zoom: 1 },
-      circle: { x: 50, y: 50, zoom: 1 }
+      side: { x: 50, y, zoom: 1 },
+      polaroid: { x: 50, y, zoom: 1 },
+      circle: { x: 50, y, zoom: 1 }
     };
   }
 
@@ -2542,7 +2532,7 @@ class Component extends DCLogic {
       photoPromptOpen: false, photoEditorOpen: false, photoCropDraggingStyle: '',
       padInk: 0, padNib: 1, padTint: 0, padName: this.signedInGuestName(), padSelfie: null, padSelfieCrops: this.defaultSelfieCrops(), strokeCount: 0,
       nameError: '',
-      typeText: '', typeFont: 0,
+      typeText: '',
       messageIdeasOpen: false,
       aiWriterOpen: false,
       aiRelationship: 'friend',
@@ -2576,8 +2566,7 @@ class Component extends DCLogic {
   }
 
   makeSeeds() {
-    const CAVEAT = "'Caveat', cursive";
-    const DANCING = "'Dancing Script', cursive";
+    const CLEAR = this.TYPEFONTS[0].css;
     const now = Date.now();
     const mk = (i, text, font, name, tint, inkHex, rot, channel) => ({
       id: 'seed-' + i + '-' + now, text, font, name, tint, inkHex, rot,
@@ -2586,15 +2575,15 @@ class Component extends DCLogic {
     });
     if (this.state.cfg.eventType === 'jubilee' || !this.aboutCouple(this.state.cfg)) {
       return this.messageTemplateLibrary().map((idea,i) =>
-        mk(i+1, idea.text, CAVEAT, 'Guest '+(i+1), i, '#1b2a4a', i%2 ? .8 : -.8));
+        mk(i+1, idea.text, CLEAR, 'Guest '+(i+1), i, '#1b2a4a', i%2 ? .8 : -.8));
     }
     return [
-      mk(1, 'Wishing you a lifetime of stolen kisses, shared desserts and terrible inside jokes.', CAVEAT, 'Auntie Rose', 1, '#5d3a56', -1.2),
-      mk(2, 'May your love story only get sweeter from here. We are so proud of you both!', DANCING, 'The Okafor family', 2, '#1b2a4a', 0.9, 'whatsapp'),
-      mk(3, 'Dance together every day — even when there is no music.', CAVEAT, 'Tunde & Bisi', 3, '#2c5240', -0.6),
-      mk(4, 'So happy I got to witness this. Never stop laughing at each other\u2019s jokes.', CAVEAT, 'Maya', 0, '#5f4a2e', 1.3, 'telegram'),
-      mk(5, 'Two families became one today. What a blessing to see.', DANCING, 'Grandpa E.', 4, '#1b2a4a', -1.0),
-      mk(6, 'Keep choosing each other, every single morning. All our love from row three!', CAVEAT, 'Sarah & the girls', 5, '#b34a68', 0.7, 'whatsapp')
+      mk(1, 'Wishing you a lifetime of stolen kisses, shared desserts and terrible inside jokes.', CLEAR, 'Auntie Rose', 1, '#5d3a56', -1.2),
+      mk(2, 'May your love story only get sweeter from here. We are so proud of you both!', CLEAR, 'The Okafor family', 2, '#1b2a4a', 0.9, 'whatsapp'),
+      mk(3, 'Dance together every day — even when there is no music.', CLEAR, 'Tunde & Bisi', 3, '#2c5240', -0.6),
+      mk(4, 'So happy I got to witness this. Never stop laughing at each other\u2019s jokes.', CLEAR, 'Maya', 0, '#5f4a2e', 1.3, 'telegram'),
+      mk(5, 'Two families became one today. What a blessing to see.', CLEAR, 'Grandpa E.', 4, '#1b2a4a', -1.0),
+      mk(6, 'Keep choosing each other, every single morning. All our love from row three!', CLEAR, 'Sarah & the girls', 5, '#b34a68', 0.7, 'whatsapp')
     ];
   }
 
@@ -2621,7 +2610,7 @@ class Component extends DCLogic {
     this.onWallGuest = () => {
       const name = this.signedInGuestName();
       const typed = (this.state.padName || '').trim();
-      if (name && (!typed || typed === this.lastGuestName)) this.setState({ padName: name, nameError: '' });
+      if (name || !typed || typed === this.lastGuestName) this.setState({ padName: name, nameError: '' });
       this.lastGuestName = name;
     };
     window.addEventListener('wall-guest', this.onWallGuest);
@@ -3300,7 +3289,7 @@ class Component extends DCLogic {
   }
 
   resetPhotoCrop(style) {
-    this.updatePhotoCrop(style, { x: 50, y: 50, zoom: 1 });
+    this.updatePhotoCrop(style, this.defaultSelfieCrops(this.padPhotoSize)[style]);
   }
 
   confirmPhotoFraming = () => {
@@ -3340,7 +3329,7 @@ class Component extends DCLogic {
     if (!isWrite && !isType) return;
     if (isWrite && (!this.strokes.length || !this.padCanvas)) return;
     if (isType && !s.typeText.trim()) return;
-    const senderName = (s.padName || '').trim();
+    const senderName = (this.signedInGuestName() || s.padName || '').trim();
     if (s.guestMode && !this.ensurePadName(senderName)) return;
     if (s.guestMode && !selfie && !skipPhoto) {
       this.askForOptionalPhoto('note');
@@ -3363,7 +3352,7 @@ class Component extends DCLogic {
         strokes: this.strokes.map(st => ({ color: st.color, pts: st.pts.map(p => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10, Math.round(p.w * 10) / 10]) })),
         text: null, font: null, inkHex: this.currentInkHex() };
     } else {
-      const f = this.TYPEFONTS[s.typeFont];
+      const f = this.TYPEFONTS[0];
       msg = { ...base, channel: 'type', inkImg: null, strokes: null, text: s.typeText.trim(), font: f.css, fontStyle: f.style, inkHex: this.currentInkHex() };
     }
     const submitted = s.guestMode ? await this.sendGuestMessage(msg) : msg;
@@ -3381,6 +3370,29 @@ class Component extends DCLogic {
   };
 
   // The name a guest signed in with (guest-gate.js), used to fill in the name box.
+  // The photos of the notes are fetched before their turn comes, so that a card on the big screen never waits for its picture.
+  fetchAhead(list, from) {
+    const kept = this.photosAhead || (this.photosAhead = new Map());
+    const start = Math.max(0, Math.min(list.length, from || 0));
+    const wanted = [];
+    list.slice(start).concat(list.slice(0, start)).forEach(m => [m.selfie, m.inkImg].forEach(src => {
+      if (src && !/^(data|blob):/.test(src) && !kept.has(src)) wanted.push(src);
+    }));
+    this.photosWanted = wanted;
+    const next = () => {
+      const src = (this.photosBusy || 0) < 4 && this.photosWanted.find(one => !kept.has(one));
+      if (!src) return;
+      const img = new Image();
+      const done = () => { this.photosBusy -= 1; next(); };
+      this.photosBusy = (this.photosBusy || 0) + 1;
+      kept.set(src, img);
+      img.onload = done;
+      img.onerror = () => { window.setTimeout(() => kept.delete(src), 8000); done(); };      // tried again later
+      img.src = src;
+      next();
+    };
+    next();
+  }
   signedInGuestName() {
     const q = new URLSearchParams(window.location.search);
     const guestPage = q.get('guest') === '1' || q.get('view') === 'guest';
@@ -3590,7 +3602,7 @@ class Component extends DCLogic {
     if (s.guestSending) return;
     const text = s.phoneInput.trim();
     if (!text) return;
-    const senderName = (s.padName || '').trim();
+    const senderName = (this.signedInGuestName() || s.padName || '').trim();
     if (s.guestMode && !this.ensurePadName(senderName)) return;
     if (s.guestMode && !selfie && !skipPhoto) {
       this.askForOptionalPhoto('phone');
@@ -3721,7 +3733,7 @@ class Component extends DCLogic {
         c.height = height;
         const ctx = c.getContext('2d');
         ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, width, height);
-        this.finishPhotoAttachment(c.toDataURL('image/jpeg', 0.82));
+        this.finishPhotoAttachment(c.toDataURL('image/jpeg', 0.82), { width, height });
       };
       img.onerror = () => this.showToast('That photo could not be opened. Please choose another one.');
       img.src = reader.result;
@@ -3753,15 +3765,16 @@ class Component extends DCLogic {
     };
     reader.readAsDataURL(file);
   };
-  finishPhotoAttachment(data) {
+  finishPhotoAttachment(data, size) {
     if (!data) return;
+    this.padPhotoSize = size || null;
     const pending = this.pendingPhotoSubmit;
     this.cameraRequestId = (this.cameraRequestId || 0) + 1;
     this.stopStream();
     this.photoCropDrag = null;
     this.setState({
       padSelfie: data,
-      padSelfieCrops: this.defaultSelfieCrops(),
+      padSelfieCrops: this.defaultSelfieCrops(size),
       camOpen: false,
       camShot: null,
       camReady: false,
@@ -4287,7 +4300,7 @@ class Component extends DCLogic {
     const textPadTop = ruledText ? (kind === 'grid' ? 34 : 9) : 2;
     const textLineHeight = ruledText ? '46px' : '1.42';
     const textRightInset = polaroid ? dims.polW + 28 : 0;
-    const noteFont = msg.font || this.TYPEFONTS[0].css;
+    const noteFont = this.TYPEFONTS[0].css;
     const fit = ruledText || !msg.text ? null : this.fitNote(msg.text, noteFont,
       dims.w - (isSide ? dims.sideW : 0) - 2 * dims.pad - textRightInset, dims.h - 2 * dims.pad - dims.circle - 18, kind === 'grid' ? 58 : 100, dims.textSize);
     return {
@@ -4311,7 +4324,7 @@ class Component extends DCLogic {
       hasText: !hasStrokes && !msg.inkImg && !!msg.text,
       text: msg.text || '',
       font: noteFont,
-      fontStyle: msg.fontStyle || 'normal',
+      fontStyle: 'normal',
       textSize: fit ? fit.size : dims.textSize,
       textWeight: fit ? fit.weight : 400,
       textAlign: fit && fit.lines <= 5 ? 'center' : 'left',
@@ -4350,6 +4363,7 @@ class Component extends DCLogic {
     const audiencePrompt = cfg.audiencePrompt || (cfg.eventType === 'conference'
       ? 'What would you like to ask the speakers?' : wedding ? 'Share a wish for the couple.' : 'Leave a message for the wall.');
     const live = this.liveMsgs();
+    if (s.ledMode) this.fetchAhead(live, s.idx);
     const pending = s.messages.filter(m => m.status === 'pending');
     const randomBeat = Number.isFinite(s.randomBeat) ? s.randomBeat : this.randomBeatFor(cfg);
     const selfieStyle = this.effectiveSelfieStyle(cfg, randomBeat);
@@ -4407,7 +4421,7 @@ class Component extends DCLogic {
         tintBg: p.bg,
         inkImg: message.inkImg || null,
         text: message.inkImg ? null : (message.text || null),
-        font: message.font || this.TYPEFONTS[0].css,
+        font: this.TYPEFONTS[0].css,
         fontStyle: message.fontStyle || 'normal',
         inkHex: message.inkHex || '#1b2a4a',
         canApprove: message.status === 'pending',
@@ -4474,7 +4488,7 @@ class Component extends DCLogic {
               key: m.id + '-mini', paperImg: sk.img, paperSize: sk.size, tintBg: sk.bg, shadow: theme.shadow + sk.edge,
               rot: (k % 2 ? -0.8 : 0.8),
               inkImg: m.inkImg || null, hasText: !m.inkImg && !!m.text,
-              text: m.text || '', font: m.font || this.TYPEFONTS[0].css, fontStyle: m.fontStyle || 'normal',
+              text: m.text || '', font: this.TYPEFONTS[0].css, fontStyle: 'normal',
               textLeftInset: cfg.cardStyle === 'ruled' && sk.lines ? 80 : 0,
               textLineHeight: cfg.cardStyle === 'ruled' && sk.lines ? '46px' : '1.35',
               inkHex: sk.ink(m.inkHex || '#1b2a4a'), inkFilter: sk.inkFilter, name: m.name
@@ -4628,7 +4642,7 @@ class Component extends DCLogic {
     const hasGuestName = (s.padName || '').trim().length > 0;
     const canSubmit = !s.guestSending && hasGuestName && (tabWrite ? s.strokeCount > 0 : (tabType ? s.typeText.trim().length > 0 : false));
     const canPhoneSubmit = !s.guestSending && hasGuestName && s.phoneInput.trim().length > 0;
-    const tf = this.TYPEFONTS[s.typeFont];
+    const tf = this.TYPEFONTS[0];
     const aiPill = (label, value, activeValue, key) => ({
       label,
       bg: value === activeValue ? '#ff5c20' : '#1b1529',
@@ -4734,8 +4748,8 @@ class Component extends DCLogic {
     const photoCropMeta = [
       {
         style: 'side',
-        label: 'Photo panel',
-        number: 'Crop 1 of 3',
+        label: 'Beside your message',
+        number: '1 of 3',
         outerW: 172,
         aspect: '3 / 5',
         framePadding: '6px',
@@ -4748,8 +4762,8 @@ class Component extends DCLogic {
       },
       {
         style: 'polaroid',
-        label: 'Polaroid pin',
-        number: 'Crop 2 of 3',
+        label: 'Polaroid',
+        number: '2 of 3',
         outerW: 218,
         aspect: '1 / 1',
         framePadding: '8px 8px 28px',
@@ -4762,8 +4776,8 @@ class Component extends DCLogic {
       },
       {
         style: 'circle',
-        label: 'Circle by name',
-        number: 'Crop 3 of 3',
+        label: 'Beside your name',
+        number: '3 of 3',
         outerW: 220,
         aspect: '1 / 1',
         framePadding: '6px',
@@ -4895,6 +4909,9 @@ class Component extends DCLogic {
       padPaperImg: padPaper.img, padPaperBg: padPaper.bg,
       padHintShow: s.strokeCount === 0,
       padName: s.padName, onPadName: this.onPadName,
+      // A guest who signed in writes under that one name, so that the host knows whose note it is.
+      padNameFixed: this.signedInGuestName(), padNameFree: this.signedInGuestName() ? '' : true,
+      changeGuestName: () => { if (window.WallGuest) window.WallGuest.change(); },
       setPadNameInput: this.setPadNameInput,
       nameError: s.nameError,
       nameInvalid: !!s.nameError,
@@ -4912,7 +4929,6 @@ class Component extends DCLogic {
       // type tab
       padTints2: padTintPills,
       padInks2: padInkPills,
-      typeFontPills: this.TYPEFONTS.map((f, i2) => ({ label: f.label, css: f.css, fstyle: f.style, bg: i2 === s.typeFont ? '#efe4c9' : '#fffdf6', fg: '#3a3226', ring: i2 === s.typeFont ? '#a07f3a' : '#e0d6bd', onPick: () => this.setState({ typeFont: i2 }) })),
       typeText: s.typeText, onTypeText: this.onTypeText,
       typeFontCss: tf.css, typeFontStyle: tf.style,
       typeInkHex: palette.inks[inkIdx].hex,
@@ -4961,7 +4977,7 @@ class Component extends DCLogic {
       photoCropCards,
       closePhotoEditor: this.closePhotoEditor,
       confirmPhotoFraming: this.confirmPhotoFraming,
-      photoEditorActionLabel: this.pendingPhotoSubmit ? 'Save framing & send' : 'Save framing',
+      photoEditorActionLabel: this.pendingPhotoSubmit ? 'Send' : 'Use this photo',
       camOpen: s.camOpen,
       camShot: s.camShot,
       camLive: !s.camShot && !s.camError,
@@ -5145,7 +5161,7 @@ class Component extends DCLogic {
       reviewTintBg: reviewPaper.bg,
       reviewInkImg: reviewMessage ? (reviewMessage.inkImg || null) : null,
       reviewText: reviewMessage && !reviewMessage.inkImg ? (reviewMessage.text || null) : null,
-      reviewFont: (reviewMessage && reviewMessage.font) || this.TYPEFONTS[0].css,
+      reviewFont: this.TYPEFONTS[0].css,
       reviewFontStyle: reviewMessage ? (reviewMessage.fontStyle || 'normal') : 'normal',
       reviewInkHex: reviewMessage ? (reviewMessage.inkHex || '#1b2a4a') : '#1b2a4a',
       reviewTextLeft: cfg.cardStyle === 'ruled' ? '98px' : '8%',

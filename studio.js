@@ -1254,12 +1254,12 @@
     }
     function wallBox() {
       if (!isUp('wall') || !S.wall) return '';
-      var c = counts(), m = waitingNotes()[0], id = ' data-id="' + (m ? esc(m.id) : '') + '"' + (m ? '' : ' disabled');
+      var c = counts(), m = waitingNotes()[0], all = bulk(), id = ' data-id="' + (m ? esc(m.id) : '') + '"' + (m ? '' : ' disabled');
       var said = !m ? '' : m.channel === 'pen' ? 'Handwritten note' : String(m.text || '').trim() || 'A photo';
       var approval = !(S.wall.cfg && S.wall.cfg.moderation === false);
       var foot = (m ? key('note-sel', 'Read in full', 'Open this note in the Note inspector', '', ' data-id="' + esc(m.id) + '"') : key('scene-set', icon('gear') + 'Wall settings', 'The look of the wall, approval and channels', '', ' data-id="wall"')) +
-        key('approve-all', S.armed === 'approve-all' ? 'Press again' : 'Approve all' + (c.waiting > 1 ? ' ' + c.waiting : ''), 'Put every waiting note on the wall', '', c.waiting ? '' : ' disabled');
-      return sceneBox(c.waiting ? plural(c.waiting, 'note waiting', 'notes waiting') + (m && m.selfie ? DOT + 'with a selfie' : '') : approval ? 'No notes waiting' : 'Approval is off',
+        key('approve-all', S.armed === 'approve-all' ? 'Press again' : all.label, all.left ? 'Put the notes of guests on the list on the wall. The others stay here for you to read' : 'Put every waiting note on the wall', '', c.waiting ? '' : ' disabled');
+      return sceneBox(c.waiting ? plural(c.waiting, 'note waiting', 'notes waiting') + (offList(m) ? ' ' + outTag(m, true) : m && m.selfie ? DOT + 'with a selfie' : '') : approval ? 'No notes waiting' : 'Approval is off',
         m ? '<b>' + esc(m.name || 'A guest') + ':</b> ' + esc(said) : approval ? 'New notes from guests wait here for your approval.' : 'Notes go straight to the wall.',
         key('note-del', m && S.armed === 'note:' + m.id ? 'Press again' : 'Remove', 'Take this note away', m && S.armed === 'note:' + m.id ? 'sure' : '', id),
         key('note-ok', 'Approve' + icon('check'), 'Put this note on the wall (F9)', 'go', id), foot, said);
@@ -1488,11 +1488,35 @@
       var selfie = safeSrc(m.selfie);
       return '<span class="mono">' + (selfie ? '<img alt="" loading="lazy" decoding="async" src="' + esc(selfie) + '">' : esc(initials(m.name || 'A guest'))) + '</span>';
     }
-    // A note from somebody who is not matched to an invitation: the host sees it before approving.
-    function stranger(m) {
-      var name = String(m.name || '').toLowerCase();
-      var hit = ((S.host && S.host.guestList) || []).filter(function (g) { return String(g.name).toLowerCase() === name; })[0];
-      return hit && hit.play === false ? DOT + 'not matched to an invitation' : '';
+    // Is the sender of a note on the guest list? Only the host is told, and only while the list is in use. A guest has one
+    // name everywhere, so a note is matched by its name. A name that nobody signed in with is not on the list either.
+    var listed = { from: null, on: {}, known: {} }, firstSeen = {};
+    function low(name) { return String(name || '').trim().toLowerCase(); }
+    function offList(m) {
+      var host = S.host;
+      if (!m || !host || !host.check || !host.check.on) return false;
+      if (listed.from !== host) {
+        listed = { from: host, on: {}, known: {} };
+        (host.guestList || []).forEach(function (g) { listed.known[low(g.name)] = 1; if (g.play !== false) listed.on[low(g.name)] = 1; });
+      }
+      var name = low(m.name);
+      if (listed.on[name]) return false;
+      if (listed.known[name]) return true;
+      // Perhaps this guest signed in a moment ago: the newest list is fetched before the note is marked.
+      if (!firstSeen[m.id]) { firstSeen[m.id] = Date.now(); S.hostAt = 0; }
+      return S.hostAt > firstSeen[m.id];
+    }
+    function outTag(m, short) {
+      return offList(m) ? '<i class="tg out" title="This name is not on the guest list. If the message is good, approve it as usual. Guests never see this mark.">' + (short ? 'Not on list' : 'Not on the guest list') + '</i>' : '';
+    }
+    // Approve all takes the notes of guests on the list first. Notes from anybody else stay until the host has read them.
+    function bulk() {
+      var w = waitingNotes(), on = w.filter(function (m) { return !offList(m); }), part = on.length > 0 && on.length < w.length;
+      return { list: part ? on : w, left: part ? w.length - on.length : 0, label: part ? 'Approve ' + on.length + ' invited' : 'Approve all' + (w.length > 1 ? ' ' + w.length : '') };
+    }
+    function approveBulk() {
+      var b = bulk();
+      if (b.list.length) noteAction('approve', '', b);
     }
     function noteBody(m) {
       if (m.channel !== 'pen') return '<p>' + esc(m.text || '') + '</p>';
@@ -1520,12 +1544,12 @@
       var first = waiting[0] || null;
       var approval = !(S.wall && S.wall.cfg && S.wall.cfg.moderation === false);
       put('n-top', '<b class="num">' + c.live + ' of ' + c.all + ' on the wall</b><span class="bar"><i style="--p:' + (c.all ? Math.round(c.live / c.all * 100) : 0) + '%"></i></span>' +
-        (c.waiting ? '<button type="button" class="sgd-btn" data-do="approve-all">' + (S.armed === 'approve-all' ? 'Press again: approve ' + c.waiting : 'Approve all ' + c.waiting + '…') + '</button>'
+        (c.waiting ? '<button type="button" class="sgd-btn" data-do="approve-all">' + (S.armed === 'approve-all' ? 'Press again: approve ' + bulk().list.length : bulk().label + '…') + '</button>'
           : '<button type="button" class="sgd-btn" data-menu="export">All notes…</button>'));
       byId('n-hero').className = 'hero' + (first ? ' is-next' : '');
       put('n-hero', first
         ? avatar(first) + '<div class="sgd-text"><div class="kicker">Up next' + DOT + c.waiting + ' waiting</div><div class="who2">' + esc(first.name || 'A guest') + '</div>' +
-          '<div class="role">' + esc(CHANNELS[first.channel] || 'Note') + DOT + esc(clock(first.ts)) + stranger(first) + '</div>' + noteBody(first) +
+          '<div class="role">' + esc(CHANNELS[first.channel] || 'Note') + DOT + esc(clock(first.ts)) + ' ' + outTag(first) + '</div>' + noteBody(first) +
           '<div class="dots">' + waiting.slice(0, 24).map(function (m, i) { return '<i' + (i ? '' : ' class="up"') + '></i>'; }).join('') + '</div></div>' +
           '<div class="split2">' + noteKeys(first, true) + '</div>'
         : '<span class="mono">' + icon('check') + '</span><div class="sgd-text"><div class="kicker">' + (S.wall ? 'All clear' : 'Loading') + '</div>' +
@@ -1533,7 +1557,7 @@
           '<div class="role">' + (approval ? 'New notes wait here for your approval.' : 'Approval is off: notes go straight to the wall.') + '</div></div>');
       put('n-rail', [['all', 'layers', 'All notes'], ['waiting', 'locked', 'Only notes waiting for approval'], ['live', 'visible', 'Only notes on the wall']].map(function (f) {
         return sq('filter', f[1], f[2], ' data-filter="' + f[0] + '"', S.filter === f[0] ? 'on' : '');
-      }).join('') + '<i class="gap"></i>' + sq('x-notes', 'import', 'Save every note as a spreadsheet file') + sq('x-book', 'book', 'Keepsake book: every note on the wall, to print or save as PDF'));
+      }).join('') + '<i class="gap"></i>' + sq('x-notes', 'import', 'Save every note as a spreadsheet file') + sq('x-book', 'book', 'Keepsake for the couple: a book, the photos and every message as a picture'));
 
       var list = sortedNotes();
       var rows = '', group = '';
@@ -1548,7 +1572,7 @@
         rows += '<div class="srow ' + (w ? 'wait' : 'onw') + (S.sel === String(m.id) ? ' sel' : '') + '">' +
           '<button type="button" class="k sq" data-do="note-sel" data-id="' + id + '" title="' + esc(CHANNELS[m.channel] || 'Note') + '" tabindex="-1">' + icon(chanIcon(m)) + '</button>' +
           '<button type="button" class="k nmb" data-do="note-sel" data-id="' + id + '" title="Read this note in the Note inspector"><span class="st">' + (w ? '○' : '●') + '</span>' +
-          '<span class="n">' + esc(m.name || 'A guest') + '</span><span class="t">' + esc(m.channel === 'pen' ? 'Handwritten note' : String(m.text || '').slice(0, 140)) + '</span></button>' +
+          '<span class="n">' + esc(m.name || 'A guest') + '</span>' + outTag(m, true) + '<span class="t">' + esc(m.channel === 'pen' ? 'Handwritten note' : String(m.text || '').slice(0, 140)) + '</span></button>' +
           (w ? sq('note-ok', 'check', 'Approve: put this note on the wall', ' data-id="' + id + '"') : spotlightButton(m)) +
           sq('note-del', 'remove', armed ? 'Press again to remove' : 'Remove this note', ' data-id="' + id + '"', armed ? 'sure' : '') + '</div>';
       });
@@ -1574,14 +1598,14 @@
         return;
       }
       var selfie = safeSrc(m.selfie);
-      put('i-body', '<div class="i-top">' + avatar(m) + '<div><b>' + esc(m.name || 'A guest') + '</b><small>' + esc(CHANNELS[m.channel] || 'Note') + DOT + esc(clock(m.ts)) + '</small></div></div>' +
+      put('i-body', '<div class="i-top">' + avatar(m) + '<div><b>' + esc(m.name || 'A guest') + '</b><small>' + esc(CHANNELS[m.channel] || 'Note') + DOT + esc(clock(m.ts)) + '</small>' + outTag(m) + '</div></div>' +
         noteBody(m) + (selfie ? '<img class="i-selfie" alt="Selfie" loading="lazy" decoding="async" src="' + esc(selfie) + '">' : '') +
         '<div class="i-keys">' + noteKeys(m, false) + (picked ? key('note-sel', 'Close', 'Stop showing this note here', '', ' data-id=""') : '') + '</div>');
     }
-    function noteAction(action, id) {
+    function noteAction(action, id, many) {
       if (S.busy) return;
       S.busy = true;
-      api('./api/message-action', { action: action, id: id }).then(function (state) {
+      api('./api/message-action', { action: action, id: id, ids: many ? many.list.map(function (m) { return m.id; }) : undefined }).then(function (state) {
         epoch += 1;
         S.wall = state;
         if (action === 'delete' && S.sel === String(id)) S.sel = '';
@@ -1591,7 +1615,7 @@
           toast('This note stays on the big screen. Press Resume to let the notes take turns again.');
         }
         if (action === 'rotate') toast('The notes take turns again.');
-        if (action === 'approve-all') toast('All waiting notes are on the wall.');
+        if (many) toast(many.left ? plural(many.list.length, 'note is', 'notes are') + ' on the wall. ' + plural(many.left, 'note', 'notes') + ' from people not on the guest list ' + (many.left === 1 ? 'waits' : 'wait') + ' for you.' : 'All waiting notes are on the wall.');
       }, function (err) { toast(err.message, true); }).then(function () { S.busy = false; paintAll(); });
     }
     function approveNext() {
@@ -1712,7 +1736,7 @@
       text('g-count', !S.host ? 'Loading' : find ? list.length + ' found of ' + all.length : plural(all.length, 'guest', 'guests') + ' signed in' + (out ? DOT + out + ' to check' : ''));
       put('g-list', list.length ? list.slice(0, 200).map(function (g) {
         var wait = g.play === false, from = g.by === 'host' ? 'let in by you' : g.inv && g.inv.toLowerCase() !== String(g.name).toLowerCase() ? 'invitation: ' + g.inv : '';
-        var more = wait ? (g.by === 'no' ? 'kept out of the quiz' : g.asked ? 'card: ' + g.asked : 'not matched to an invitation') : [from, g.phone].filter(Boolean).join(DOT);
+        var more = wait ? (g.by === 'no' ? 'kept out of the quiz' : g.asked ? 'not on the list' + DOT + 'said: ' + g.asked : 'not on the guest list') : [from, g.phone].filter(Boolean).join(DOT);
         return '<div class="frow"><span class="k sq ini">' + esc(initials(g.name)) + '</span><span class="k nmb sel-text" title="' + esc(g.name + (more ? DOT + more : '')) + '"><span class="n">' + esc(g.name) + '</span><span class="t">' + esc(more) + '</span></span>' +
           (wait ? '<button type="button" class="k go" data-do="let-in" data-id="' + esc(g.id) + '" title="Let ' + esc(g.name) + ' play the quiz">Let in</button>'
             : g.by === 'host' || g.by === 'card' ? '<button type="button" class="k" data-do="keep-out" data-id="' + esc(g.id) + '" title="Keep ' + esc(g.name) + ' out of the quiz. Messages stay open">Keep out</button>' : '') +
@@ -1914,7 +1938,7 @@
       var reset = ['-', ['layout-reset', 'Reset the windows']];
       if (kind === 'file') {
         return [V('design:wall', 'Wall settings…'), V('design:quiz', 'Quiz questions…')].concat(REHEARSAL ? [] : [['invites', 'Invitations: who can play…']], ['-', ['x-notes', 'Export notes'], ['x-guests', 'Export guest list'],
-          ['x-quiz', 'Export quiz results'], ['x-book', 'Keepsake book…'], '-', ['guest', 'Guest link and code…']], REHEARSAL ? [] : ['-', ['ev-save', 'Save this event as a file…'], ['ev-load', 'Load an event file…']],
+          ['x-quiz', 'Export quiz results'], ['x-book', 'Keepsake for the couple…'], '-', ['guest', 'Guest link and code…']], REHEARSAL ? [] : ['-', ['ev-save', 'Save this event as a file…'], ['ev-load', 'Load an event file…']],
           S.online ? ['-', ['signout', 'Sign out']] : []);
       }
       if (kind === 'show') {
@@ -1924,7 +1948,7 @@
       if (kind === 'notes') {
         return [['approve-next', 'Approve the next note', 'F9', false, !c.waiting], ['approve-all', 'Approve all waiting…', '', false, !c.waiting], '-',
           ['filter', 'All notes', '', S.filter === 'all', false, ' data-filter="all"'], ['filter', 'Waiting for approval', '', S.filter === 'waiting', false, ' data-filter="waiting"'],
-          ['filter', 'On the wall', '', S.filter === 'live', false, ' data-filter="live"'], '-', ['x-notes', 'Export notes'], ['x-book', 'Keepsake book…'], '-', V('design:wall', 'Approval and wall settings…')];
+          ['filter', 'On the wall', '', S.filter === 'live', false, ' data-filter="live"'], '-', ['x-notes', 'Export notes'], ['x-book', 'Keepsake for the couple…'], '-', V('design:wall', 'Approval and wall settings…')];
       }
       if (kind === 'quiz') {
         return [Q('open', 'Open the quiz to guests', !(open && st !== 'play' && !inShow)), Q('close', 'Close answers…', !(open && st === 'play')),
@@ -1937,7 +1961,7 @@
           .concat(REHEARSAL ? [] : ['-', ['round', 'Open the page for the round screens'], ['laptop', 'On the other laptop…'], ['resolume', 'Into Resolume Arena…']]);
       }
       if (kind === 'export') {
-        return [['x-notes', 'Notes, as a spreadsheet file'], ['x-guests', 'Guest list, names and phones'], ['x-quiz', 'Quiz results, the full leaderboard'], '-', ['x-book', 'Keepsake book, to print or save as PDF']];
+        return [['x-notes', 'Notes, as a spreadsheet file'], ['x-guests', 'Guest list, names and phones'], ['x-quiz', 'Quiz results, the full leaderboard'], '-', ['x-book', 'Keepsake for the couple: book, photos, messages…']];
       }
       if (kind === 'keys') {
         return sceneItems().concat(['-'], keys, ['-', esc(sceneOf('couple').name)], coupleItems(), ['-', ['approve-next', 'Approve the next note', 'F9', false, !c.waiting], ['full', 'Full screen', 'F11'], ['none', 'Close a menu', 'Esc', false, true]]);
@@ -1948,7 +1972,7 @@
       }
       if (kind === 'tools') {
         return [V('design:wall', 'Admin settings…'), V('design:quiz', 'Quiz questions…'), '-', ['guest', 'Guest link and code…']].concat(
-          linkRows().slice(1).map(function (row, i) { return ['link', esc(row[0]) + '…', '', false, false, ' data-link="' + (i + 1) + '"']; }), ['-', ['x-book', 'Keepsake book…']]);
+          linkRows().slice(1).map(function (row, i) { return ['link', esc(row[0]) + '…', '', false, false, ' data-link="' + (i + 1) + '"']; }), ['-', ['x-book', 'Keepsake for the couple…']]);
       }
       if (kind === 'panels') {
         return TYPES.map(function (t) { return ['panel-toggle', t[1], '', !S.hidden[t[0]], false, ' data-type="' + t[0] + '"']; }).concat(reset);
@@ -2101,9 +2125,10 @@
     function exportNotes() {
       var list = ((S.wall && S.wall.messages) || []).slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
       if (!list.length) return toast('There are no notes to export yet.');
-      saveCsv('notes', [['Time', 'Name', 'Sent by', 'Status', 'Message', 'Selfie']].concat(list.map(function (m) {
+      var check = S.host && S.host.check && S.host.check.on;
+      saveCsv('notes', [['Time', 'Name', 'Sent by', 'Status', 'Message', 'Selfie'].concat(check ? ['Guest list'] : [])].concat(list.map(function (m) {
         return [stamp(m.ts), m.name || 'A guest', CHANNELS[m.channel] || '', m.status === 'pending' ? 'Waiting' : 'On the wall',
-          m.channel === 'pen' ? '(handwritten note)' : (m.text || ''), m.selfie ? 'Yes' : 'No'];
+          m.channel === 'pen' ? '(handwritten note)' : (m.text || ''), m.selfie ? 'Yes' : 'No'].concat(check ? [offList(m) ? 'Not on the list' : 'On the list'] : []);
       })));
     }
     function withHost(then) {
@@ -2307,7 +2332,7 @@
         if (!list.length) return toast('Nobody has signed in yet.');
         var checked = view.check && view.check.on;
         saveCsv('guests', [['Name', 'Phone', 'Signed in'].concat(checked ? ['Invitation'] : [])].concat(list.map(function (g) {
-          return [g.name, { phone: g.phone || '' }, stamp(g.at)].concat(checked ? [g.play === false ? 'Not matched' : g.inv || 'Let in by the host'] : []);
+          return [g.name, { phone: g.phone || '' }, stamp(g.at)].concat(checked ? [g.play === false ? 'Not on the list' : g.inv || 'Let in by the host'] : []);
         })));
       });
     }
@@ -2320,44 +2345,88 @@
         })));
       });
     }
-    function openBook() {
-      var notes = ((S.wall && S.wall.messages) || []).filter(function (m) { return m.status !== 'pending'; })
-        .sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+    // The keepsake for the couple (keepsake.js): a book, every photo and a picture of every message, in one ZIP file.
+    function openKeepsake() {
+      var old = byId('keep-dialog');
+      if (old && old.open) return;
+      if (old) old.remove();
+      var state = S.wall || {}, cfg = state.cfg || {}, info = eventInfo(state), list = state.messages || [];
+      var notes = list.filter(function (m) { return m.status !== 'pending'; }).sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
       if (!notes.length) return toast('There are no notes on the wall yet.');
-      var win = NO_WINDOWS ? null : window.open('', 'keepsake-book');
-      var info = eventInfo(S.wall);
-      var abs = function (value) {
-        value = safeSrc(value);
-        if (!value) return '';
-        try { return new URL(value, location.href).href; } catch (err) { return ''; }
+      var photos = notes.filter(function (m) { return m.selfie; }).length, waiting = list.length - notes.length, busy = false, stop = false, link = null;
+      var box = document.createElement('dialog');
+      box.id = 'keep-dialog';
+      box.setAttribute('aria-labelledby', 'keep-h');
+      var tick = function (name, title, text) { return '<label class="cd-tick"><input type="checkbox" name="' + name + '" checked><span><b>' + title + '</b>' + text + '</span></label>'; };
+      box.innerHTML = '<form><h3 id="keep-h">Keepsake for ' + esc(info.names || 'the couple') + '</h3><p>' + plural(notes.length, 'note', 'notes') + ' from the wall and ' + plural(photos, 'photo', 'photos') + ', in one folder to give to the couple. It has no phone numbers in it.' +
+        (waiting ? ' ' + plural(waiting, 'note is', 'notes are') + ' still waiting for approval and ' + (waiting === 1 ? 'stays' : 'stay') + ' out.' : '') + '</p>' +
+        tick('book', 'The book', 'Every message with its photo on designed pages. A PDF for the phone, the TV or the printer (A4).') +
+        tick('photos', 'The photos', 'Every photo as it came in, with the name of the guest.') +
+        tick('cards', 'The messages as pictures', 'One picture for each message, ready to send on WhatsApp.') +
+        '<div class="kp-bar" hidden><i></i></div>' +
+        '<footer><span class="note" role="status"></span><button type="button" class="k" data-cancel>Cancel</button><button type="submit" class="k go">Make the keepsake</button></footer></form>';
+      var find = function (sel) { return box.querySelector(sel); };
+      var form = find('form'), note = find('.note'), go = find('[type=submit]'), bar = find('.kp-bar'), cancel = find('[data-cancel]');
+      var ticks = Array.prototype.slice.call(box.querySelectorAll('input'));
+      var tell = function (text, bad) { note.textContent = text; note.classList.toggle('bad', !!bad); };
+      var save = function () {
+        var a = document.createElement('a');
+        a.href = link.href;
+        a.download = link.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
       };
-      var cards = notes.map(function (m) {
-        var ink = abs(m.inkImg), selfie = abs(m.selfie), body;
-        if (m.channel === 'pen') body = ink ? '<img class="ink" alt="Handwritten note" src="' + esc(ink) + '">' : strokesSvg(m.strokes);
-        else body = '<p>' + esc(m.text || '') + '</p>';
-        return '<article>' + (selfie ? '<img class="selfie" alt="" src="' + esc(selfie) + '">' : '') + body + '<footer>' + esc(m.name || 'A guest') + '</footer></article>';
-      }).join('');
-      var css = '@page{margin:14mm}*{box-sizing:border-box}body{margin:0;background:#f6f1e6;color:#1a2247;font:15px/1.5 "Segoe UI",system-ui,sans-serif}' +
-        '.print{position:fixed;right:20px;top:20px;padding:10px 18px;border:0;border-radius:999px;background:#1a2247;color:#f6e7c3;font:inherit;font-weight:600;cursor:pointer}' +
-        'header{min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 24px;break-after:page}' +
-        'header small{letter-spacing:.42em;text-transform:uppercase;color:#a8843f;font-size:13px}' +
-        'header h1{margin:18px 0 8px;font:700 clamp(38px,6.6vw,76px)/1.08 "Proxima Nova","Segoe UI",sans-serif}' +
-        'header p{margin:0;letter-spacing:.3em;text-transform:uppercase;font-size:13px;color:#55608c}' +
-        'header i{display:block;width:180px;height:1px;margin:30px 0;background:linear-gradient(90deg,transparent,#c39d54,transparent)}' +
-        'main{columns:3 260px;column-gap:18px;padding:24px;max-width:1200px;margin:0 auto}' +
-        'article{break-inside:avoid;margin:0 0 18px;padding:18px;background:#fffdf8;border:1px solid #e6dcc6;border-radius:10px}' +
-        'article p{margin:0;font:400 18px/1.42 "Proxima Nova","Segoe UI",sans-serif;overflow-wrap:anywhere}' +
-        'article .ink,article svg{display:block;width:100%;max-height:240px;object-fit:contain}' +
-        'article .selfie{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:7px;margin-bottom:12px}' +
-        'article footer{margin-top:12px;padding-top:10px;border-top:1px solid #eadfc8;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#a8843f}' +
-        '@media print{body{background:#fff}.print{display:none}main{columns:2;padding:0}}';
-      var bookHtml = ('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Keepsake book</title>' +
-        '<link rel="stylesheet" href="' + esc(location.origin + DIR) + 'fonts/fonts.css">' +
-        '<style>' + css + '</style></head><body><button class="print" type="button" onclick="window.print()">Print or save as PDF</button>' +
-        '<header><small>Notes from our guests</small><h1>' + esc(info.names || 'Our celebration') + '</h1>' + (info.date ? '<p>' + esc(info.date) + '</p>' : '') +
-        '<i></i><p>' + plural(notes.length, 'note', 'notes') + '</p></header><main>' + cards + '</main></body></html>');
-      if (win) { win.document.open(); win.document.write(bookHtml); win.document.close(); }
-      else inPlace('page', URL.createObjectURL(new Blob([bookHtml], { type: 'text/html' })), 'Keepsake book');
+      var ready = function () { if (!busy) { go.disabled = !ticks.some(function (t) { return t.checked; }); go.textContent = 'Make the keepsake'; link = null; } };
+      ticks.forEach(function (t) { t.addEventListener('change', ready); });
+      cancel.addEventListener('click', function () { box.close(); });
+      box.addEventListener('close', function () {
+        stop = true;
+        if (link) setTimeout(function (href) { URL.revokeObjectURL(href); }, 60000, link.href);
+        box.remove();
+      });
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (busy) return;
+        if (link) return save();
+        busy = true;
+        go.disabled = true;
+        ticks.forEach(function (t) { t.disabled = true; });
+        bar.hidden = false;
+        tell('Getting ready');
+        var fill = bar.firstChild, view = null, art = (window.EVENT_BRAND || {}).keepsake || {}, names = [], seen = {};
+        try { view = await api('./api/quiz/state', { role: 'host' }); } catch (err) { /* the book is made without the quiz and the guests */ }
+        var add = function (name) { name = String(name || '').trim(); if (name && !seen[name.toLowerCase()]) { seen[name.toLowerCase()] = 1; names.push(name); } };
+        ((view && view.guestList) || []).forEach(function (g) { if (g.play !== false) add(g.name); });
+        notes.forEach(function (m) { add(m.name); });
+        names.sort(function (a, b) { return a.localeCompare(b); });
+        try {
+          var out = await window.WallKeepsake.make({
+            names: info.names, date: info.date, occasion: cfg.eventType === 'jubilee' ? 'Silver Jubilee' : '', wedding: info.type === 'wedding',
+            notes: notes.map(function (m) {
+              var pen = m.channel === 'pen', drawn = pen ? safeSrc(m.inkImg) : '';
+              if (pen && !drawn && m.strokes) { drawn = strokesSvg(m.strokes); drawn = drawn ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(drawn) : ''; }
+              return { name: m.name, ts: m.ts, text: m.text, ink: drawn, selfie: safeSrc(m.selfie) };
+            }),
+            guests: names, board: ((view && view.leaderboard) || []).filter(function (row) { return row.points > 0; }), questions: view ? view.total : 0, art: art,
+            parts: { book: ticks[0].checked, photos: ticks[1].checked, cards: ticks[2].checked },
+            step: function (n, all, words) { fill.style.width = (100 * n / all).toFixed(1) + '%'; tell(words); },
+            stopped: function () { return stop; }
+          });
+          link = { href: URL.createObjectURL(out.blob), name: out.name };
+          save();
+          tell('Saved in Downloads: ' + out.name + ' (' + (out.blob.size > 9.5e6 ? Math.round(out.blob.size / 1e6) : (out.blob.size / 1e6).toFixed(1)) + ' MB)' + (out.missing ? '. ' + plural(out.missing, 'picture', 'pictures') + ' could not be opened.' : ''), !!out.missing);
+          go.textContent = 'Save it again';
+          cancel.textContent = 'Close';
+        } catch (err) {
+          if (!err.stopped) tell('The keepsake could not be made: ' + err.message, true);
+        }
+        busy = false;
+        go.disabled = false;
+        ticks.forEach(function (t) { t.disabled = false; });
+      });
+      document.body.appendChild(box);
+      box.showModal();
     }
 
     // ---------- display windows ----------
@@ -2600,10 +2669,11 @@
       else if (act === 'note-del') { if (arm('note:' + id)) noteAction('delete', id); }
       else if (act === 'approve-next') approveNext();
       else if (act === 'approve-all') {
-        var n = counts().waiting;
+        var b = bulk(), n = b.list.length;
         if (!n) toast('No notes are waiting.');
-        else if (from) ask(anchor, 'Approve all ' + n + ' waiting notes?', 'They go on the wall at once.', 'Approve all', function () { noteAction('approve-all'); });
-        else if (arm('approve-all')) noteAction('approve-all');
+        else if (from) ask(anchor, b.left ? 'Approve ' + plural(n, 'note', 'notes') + ' from invited guests?' : 'Approve all ' + n + ' waiting notes?',
+          'They go on the wall at once.' + (b.left ? ' ' + plural(b.left, 'note', 'notes') + ' from people not on the guest list ' + (b.left === 1 ? 'stays' : 'stay') + ' here for you to read.' : ''), b.left ? 'Approve ' + n : 'Approve all', approveBulk);
+        else if (arm('approve-all')) approveBulk();
       }
       else if (act === 'quiz') {
         var qa = d('act');
@@ -2619,7 +2689,7 @@
       else if (act === 'invites') openInvites();
       else if (act === 'let-in' || act === 'keep-out') guestAct(act, id);
       else if (act === 'x-quiz') exportQuiz();
-      else if (act === 'x-book') openBook();
+      else if (act === 'x-book') openKeepsake();
       else if (act === 'ev-save') saveEvent();
       else if (act === 'ev-load') pickEvent(anchor);
       else if (act === 'ev-new' || act === 'ev-into') loadEvent(act === 'ev-new');

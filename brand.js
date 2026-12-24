@@ -5,7 +5,9 @@ window.EVENT_BRAND = {
   logo: './logo/RS-logo-white.svg',                    // for dark backgrounds
   logoDark: './logo/RS-logo.svg',                      // for light backgrounds
   logoAnimated: './logo/RS-logo-animated-white.svg',   // draws itself once when a page opens
-  icon: './logo/icon.svg'                              // the small picture in the browser tab
+  icon: './logo/icon.svg',                             // the small picture in the browser tab
+  // Pictures for the couple's keepsake book. Without them its pages are plain blue.
+  keepsake: { cover: './keepsake/cover.jpg', sea: './keepsake/sea.jpg', diamonds: './keepsake/diamonds.jpg', emblem: './keepsake/emblem.png' }
 };
 // The shared scripts reach the server and the event's pictures through these two.
 window.wallFetch = function (path, options) { return window.fetch(path, options); };
