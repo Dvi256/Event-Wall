@@ -2122,6 +2122,15 @@
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
       toast('Saved ' + a.download);
     }
+    // The newest notes, so that an export never misses what another computer approved a moment ago.
+    function newest() {
+      return api('./api/state').then(function (state) {
+        if (!state || state.unchanged || !state.messages) return;
+        epoch += 1;
+        S.wall = state;
+        paintAll();
+      }).catch(function () { /* no connection: the notes that are here are used */ });
+    }
     function exportNotes() {
       var list = ((S.wall && S.wall.messages) || []).slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
       if (!list.length) return toast('There are no notes to export yet.');
@@ -2350,16 +2359,21 @@
       var old = byId('keep-dialog');
       if (old && old.open) return;
       if (old) old.remove();
-      var state = S.wall || {}, cfg = state.cfg || {}, info = eventInfo(state), list = state.messages || [];
-      var notes = list.filter(function (m) { return m.status !== 'pending'; }).sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+      var state = S.wall || {}, cfg = state.cfg || {}, info = eventInfo(state), notes = [], busy = false, stop = false, link = null;
+      var look = function () {
+        var list = (S.wall && S.wall.messages) || [];
+        notes = list.filter(function (m) { return m.status !== 'pending'; }).sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+        var waiting = list.length - notes.length;
+        return plural(notes.length, 'note', 'notes') + ' from the wall and ' + plural(notes.filter(function (m) { return m.selfie; }).length, 'photo', 'photos') + ', in one folder to give to the couple. It has no phone numbers in it.' +
+          (waiting ? ' ' + plural(waiting, 'note is', 'notes are') + ' still waiting for approval and ' + (waiting === 1 ? 'stays' : 'stay') + ' out.' : '');
+      };
+      var words = look();
       if (!notes.length) return toast('There are no notes on the wall yet.');
-      var photos = notes.filter(function (m) { return m.selfie; }).length, waiting = list.length - notes.length, busy = false, stop = false, link = null;
       var box = document.createElement('dialog');
       box.id = 'keep-dialog';
       box.setAttribute('aria-labelledby', 'keep-h');
       var tick = function (name, title, text) { return '<label class="cd-tick"><input type="checkbox" name="' + name + '" checked><span><b>' + title + '</b>' + text + '</span></label>'; };
-      box.innerHTML = '<form><h3 id="keep-h">Keepsake for ' + esc(info.names || 'the couple') + '</h3><p>' + plural(notes.length, 'note', 'notes') + ' from the wall and ' + plural(photos, 'photo', 'photos') + ', in one folder to give to the couple. It has no phone numbers in it.' +
-        (waiting ? ' ' + plural(waiting, 'note is', 'notes are') + ' still waiting for approval and ' + (waiting === 1 ? 'stays' : 'stay') + ' out.' : '') + '</p>' +
+      box.innerHTML = '<form><h3 id="keep-h">Keepsake for ' + esc(info.names || 'the couple') + '</h3><p class="kp-what">' + esc(words) + '</p>' +
         tick('book', 'The book', 'Every message with its photo on designed pages. A PDF for the phone, the TV or the printer (A4).') +
         tick('photos', 'The photos', 'Every photo as it came in, with the name of the guest.') +
         tick('cards', 'The messages as pictures', 'One picture for each message, ready to send on WhatsApp.') +
@@ -2394,6 +2408,8 @@
         ticks.forEach(function (t) { t.disabled = true; });
         bar.hidden = false;
         tell('Getting ready');
+        await newest();
+        find('.kp-what').textContent = look();
         var fill = bar.firstChild, view = null, art = (window.EVENT_BRAND || {}).keepsake || {}, names = [], seen = {};
         try { view = await api('./api/quiz/state', { role: 'host' }); } catch (err) { /* the book is made without the quiz and the guests */ }
         var add = function (name) { name = String(name || '').trim(); if (name && !seen[name.toLowerCase()]) { seen[name.toLowerCase()] = 1; names.push(name); } };
@@ -2684,12 +2700,12 @@
       else if (act === 'copy') copyText(d('copy'));
       else if (act === 'open') openPage(d('url'), 'Screen page');
       else if (act === 'chart-demo') openPage(withPin(DIR + 'quiz.html?view=screen&demo=1'), 'Result charts, with sample answers');
-      else if (act === 'x-notes') exportNotes();
+      else if (act === 'x-notes') newest().then(exportNotes);
       else if (act === 'x-guests') exportGuests();
       else if (act === 'invites') openInvites();
       else if (act === 'let-in' || act === 'keep-out') guestAct(act, id);
       else if (act === 'x-quiz') exportQuiz();
-      else if (act === 'x-book') openKeepsake();
+      else if (act === 'x-book') newest().then(openKeepsake);
       else if (act === 'ev-save') saveEvent();
       else if (act === 'ev-load') pickEvent(anchor);
       else if (act === 'ev-new' || act === 'ev-into') loadEvent(act === 'ev-new');

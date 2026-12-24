@@ -3371,6 +3371,8 @@ class Component extends DCLogic {
 
   // The name a guest signed in with (guest-gate.js), used to fill in the name box.
   // The photos of the notes are fetched before their turn comes, so that a card on the big screen never waits for its picture.
+  // What is on the screen always goes first: nothing is fetched ahead while a picture there is still on its way, and on a
+  // slow line the photos come one by one, in the order of their turn.
   fetchAhead(list, from) {
     const kept = this.photosAhead || (this.photosAhead = new Map());
     const start = Math.max(0, Math.min(list.length, from || 0));
@@ -3380,14 +3382,20 @@ class Component extends DCLogic {
     }));
     this.photosWanted = wanted;
     const next = () => {
-      const src = (this.photosBusy || 0) < 4 && this.photosWanted.find(one => !kept.has(one));
-      if (!src) return;
-      const img = new Image();
+      const busy = this.photosBusy || 0;
+      if (busy >= (this.photosQuick ? 4 : 1) || !this.photosWanted.some(one => !kept.has(one))) return;
+      if (document.readyState !== 'complete' || Array.from(document.images).some(img => !img.complete && img.getClientRects().length)) {
+        if (!this.photosLater) this.photosLater = window.setTimeout(() => { this.photosLater = 0; next(); }, 200);
+        return;
+      }
+      const src = this.photosWanted.find(one => !kept.has(one));
+      const img = new Image(), asked = Date.now();
       const done = () => { this.photosBusy -= 1; next(); };
-      this.photosBusy = (this.photosBusy || 0) + 1;
+      this.photosBusy = busy + 1;
       kept.set(src, img);
-      img.onload = done;
+      img.onload = () => { this.photosQuick = Date.now() - asked < 500; done(); };
       img.onerror = () => { window.setTimeout(() => kept.delete(src), 8000); done(); };      // tried again later
+      img.fetchPriority = 'low';
       img.src = src;
       next();
     };
