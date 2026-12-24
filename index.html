@@ -4648,6 +4648,7 @@ class Component extends DCLogic {
     const tabPhone = !noChannels && activePadTab === 'phone' && this.phoneOk(cfg, s.guestMode);
 
     const hasGuestName = (s.padName || '').trim().length > 0;
+    if (s.guestMode && window.WallGuest && window.WallGuest.writing) window.WallGuest.writing(s.typeText.trim().length > 0 || s.strokeCount > 0 || s.photoPromptOpen || s.photoEditorOpen);
     const canSubmit = !s.guestSending && hasGuestName && (tabWrite ? s.strokeCount > 0 : (tabType ? s.typeText.trim().length > 0 : false));
     const canPhoneSubmit = !s.guestSending && hasGuestName && s.phoneInput.trim().length > 0;
     const tf = this.TYPEFONTS[0];

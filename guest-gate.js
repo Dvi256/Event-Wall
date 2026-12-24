@@ -112,6 +112,7 @@
   var overlay = null;
   var banner = null;
   var bannerClosed = false;
+  var writing = false;      // a note has been started: nothing may lie over its Send key
   var bannerKind = '';
   var nav = null;
   var navWanted = true;
@@ -494,7 +495,7 @@
     var kind = state === 'play' ? 'play' : state === 'show' ? 'show' : 'live';
     if (!live) bannerClosed = false;
     if (banner && bannerKind !== kind) hideBanner();
-    if (!wallGuest || !live || overlay || bannerClosed || !document.body) {
+    if (!wallGuest || !live || overlay || bannerClosed || writing || !document.body) {
       hideBanner();
       return;
     }
@@ -597,6 +598,12 @@
     change: function () { showSignIn({ change: true }); },
     card: function () { showCard(); },   // the quiz page: which invitation this guest came with
     icons: ICONS,
+    // The wall's guest page tells when a note has been started, and when it has been sent or emptied.
+    writing: function (on) {
+      if (on === writing) return;
+      writing = on;
+      if (access) updateBanner();
+    },
     // The quiz page hides the menu while a question is on the phone, and passes on where the quiz is.
     nav: function (show, quizState) {
       navWanted = show !== false;
