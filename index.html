@@ -2594,6 +2594,8 @@ class Component extends DCLogic {
     };
     window.addEventListener('resize', this.onResize);
     this.onResize();
+    // Where a font arrives after the first notes, the letters are fitted again.
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { this.noteFits = null; this.setState({}); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', this.onResize);
     this.onStorage = (e) => {
       if (e.key !== this.KEY || !e.newValue) return;
@@ -4256,36 +4258,46 @@ class Component extends DCLogic {
   }
 
   // ---------- cards ----------
+  // How high a typed note gets on its card. It is laid out once, out of sight, exactly as the card will show it.
+  noteHeight(text, font, weight, size, lineHeight, w) {
+    let ruler = this.fitRuler;
+    if (!ruler || !ruler.isConnected) {
+      ruler = this.fitRuler = document.createElement('div');
+      ruler.style.cssText = 'position:absolute;left:0;top:0;padding:0;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty;letter-spacing:0';
+      const holder = document.createElement('div');
+      holder.setAttribute('aria-hidden', 'true');
+      holder.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none';
+      holder.appendChild(ruler);
+      document.body.appendChild(holder);
+    }
+    Object.assign(ruler.style, { fontFamily: font, fontWeight: weight, fontSize: size + 'px', lineHeight: lineHeight, width: w + 'px' });
+    if (ruler.textContent !== text) ruler.textContent = text;
+    return ruler.offsetHeight;
+  }
+
   // The largest letters with which a typed note fits its card, and the space that leaves above it.
   fitNote(text, font, w, h, most, least) {
     const key = [w, h, font, text].join('|'), known = this.noteFits || (this.noteFits = new Map());
     if (known.has(key)) return known.get(key);
     const hand = /cursive/.test(font), weight = !hand && text.length <= 120 ? 700 : 400, tall = hand ? 1.32 : 1.24;
-    const pen = (this.fitCanvas || (this.fitCanvas = document.createElement('canvas'))).getContext('2d');
-    pen.font = weight + ' 100px ' + font;
-    const lines = size => text.split('\n').reduce((sum, part) => {
-      const room = w * 96 / size;      // in letters of 100 px, with a little to spare
-      let used = 0, n = 1;
-      for (const word of part.split(/\s+/).filter(Boolean)) {
-        const long = pen.measureText(word).width, gap = used ? pen.measureText(' ').width : 0;
-        if (used && used + gap + long > room) { n += 1; used = 0; }
-        else used += gap;
-        if (long > room) { n += Math.floor(long / room); used = long % room; } else used += long;
-      }
-      return sum + n;
-    }, 0);
-    let size = most;
-    while (size > least && lines(size) * size * tall > h) size -= 2;
-    const n = lines(size), fit = { size, weight, tall, lines: n, above: Math.max(0, Math.floor((h - n * size * tall) / 2)) };
+    const tallAt = size => this.noteHeight(text, font, weight, size, tall, w);
+    let low = 0, high = Math.floor((most - least) / 2);      // steps of 2 px, from the smallest letters up
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (tallAt(least + 2 * mid) <= h) low = mid; else high = mid - 1;
+    }
+    const size = least + 2 * low, used = tallAt(size);
+    const fit = { size, weight, tall, lines: Math.max(1, Math.round(used / (size * tall))), above: Math.max(0, Math.floor((h - used) / 2)) };
     if (known.size > 400) known.clear();
     known.set(key, fit);
     return fit;
   }
 
-  buildCard(msg, kind, i, theme, cfg, stampNo) {
+  buildCard(msg, kind, i, theme, cfg, stampNo, size) {
     const dims = kind === 'grid'
       ? { w: 800, h: 388, pad: 30, textSize: 30, nameSize: 25, polW: 104, sideW: 225, circle: 52, avatarFont: 24, tapeW: 120, sideInitialSize: 90, stamp: 60, stampNote: 8, stampNum: 20, chipSize: 11 }
       : { w: 1150, h: 620, pad: 48, textSize: 40, nameSize: 36, polW: 168, sideW: 375, circle: 74, avatarFont: 34, tapeW: 170, sideInitialSize: 170, stamp: 88, stampNote: 11, stampNum: 30, chipSize: 14 };
+    if (size) Object.assign(dims, size);      // the big card beside "Up next" is narrower: its letters are fitted to that
     const p = this.paper(msg.tint, cfg.cardStyle);
     const skin = this.cardSkin(cfg, msg.tint);
     const style = cfg.selfieStyle;
@@ -4309,8 +4321,9 @@ class Component extends DCLogic {
     const textLineHeight = ruledText ? '46px' : '1.42';
     const textRightInset = polaroid ? dims.polW + 28 : 0;
     const noteFont = this.TYPEFONTS[0].css;
-    const fit = ruledText || !msg.text ? null : this.fitNote(msg.text, noteFont,
-      dims.w - (isSide ? dims.sideW : 0) - 2 * dims.pad - textRightInset, dims.h - 2 * dims.pad - dims.circle - 18, kind === 'grid' ? 58 : 100, dims.textSize);
+    const textW = dims.w - (isSide ? dims.sideW + 2 : 0) - 2 * dims.pad - textLeftInset - textRightInset, textH = dims.h - 2 * dims.pad - dims.circle - 18;
+    const onLines = ruledText && !!msg.text && textPadTop + this.noteHeight(msg.text, noteFont, 400, dims.textSize, '46px', textW) <= textH + 8;
+    const fit = onLines || !msg.text ? null : this.fitNote(msg.text, noteFont, textW, textH, kind === 'grid' ? 58 : 100, kind === 'grid' ? 14 : 20);
     return {
       key: msg.id + '-' + kind,
       w: dims.w, h: dims.h, pad: dims.pad, rot: msg.rot || 0, anim,
@@ -4335,7 +4348,7 @@ class Component extends DCLogic {
       fontStyle: 'normal',
       textSize: fit ? fit.size : dims.textSize,
       textWeight: fit ? fit.weight : 400,
-      textAlign: fit && fit.lines <= 5 ? 'center' : 'left',
+      textAlign: fit && fit.lines <= 5 && !ruledText ? 'center' : 'left',
       textLeftInset,
       textRightInset,
       textPadTop: fit ? fit.above : textPadTop,
@@ -4486,7 +4499,7 @@ class Component extends DCLogic {
           cards.push(this.buildCard(live[li], 'grid', k, theme, displayCfg, li + 1));
         }
       } else {
-        cards = [this.buildCard(live[idx], 'main', 0, theme, displayCfg, idx + 1)];
+        cards = [this.buildCard(live[idx], 'main', 0, theme, displayCfg, idx + 1, mode === 'featured' ? { w: 1000, h: 600 } : null)];
         if (mode === 'featured' && live.length > 1) {
           const n = Math.min(3, live.length - 1);
           for (let k = 1; k <= n; k++) {
@@ -4505,7 +4518,6 @@ class Component extends DCLogic {
         }
       }
     }
-    if (mode === 'featured' && cards.length) { cards[0].w = 1000; cards[0].h = 600; }
 
     // Choose the best fitting number of columns. Keep message art, handwriting
     // and cropped photos together, and move the featured queue below on portrait.
